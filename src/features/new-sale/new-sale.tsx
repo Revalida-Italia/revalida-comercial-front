@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { createSale, listGatewayFees, type BillingType, type CreateSaleCustomer } from "@/services/commercialApi";
+import { createSale, listGatewayFees, type CreateSaleCustomer } from "@/services/commercialApi";
 import { createAsaasPaymentLinkForSale } from "@/services/commercialApi";
 import { buildCommissionBreakdown, normalizeCommissionRate } from "@/services/commissionApi";
 import { fetchExchangeRates } from "@/services/exchangeRatesApi";
@@ -17,6 +17,7 @@ import {
   MAX_INSTALLMENTS,
 } from "./constants";
 import type { SalePaymentDraft } from "./types";
+import { hasConfiguredPayment } from "./payment-draft";
 import ConfirmStep from "./organisms/ConfirmStep";
 import CustomersStep from "./organisms/CustomersStep";
 import PaymentsStep from "./organisms/PaymentsStep";
@@ -139,13 +140,9 @@ const NewSaleFeature = () => {
     return amount;
   }
 
-  function hasConfiguredBillingType(payment: SalePaymentDraft): payment is SalePaymentDraft & { billingType: BillingType } {
-    return Boolean(payment.gateway && payment.paymentType && payment.dueDate && payment.billingType);
-  }
-
   const configuredPayments = useMemo(
     () => payments
-      .filter((payment): payment is SalePaymentDraft & { billingType: BillingType } => Number(payment.amount) > 0 && hasConfiguredBillingType(payment))
+      .filter(hasConfiguredPayment)
       .map((payment) => {
         const rawAmount = Number(payment.amount);
         const inputCurrency = payment.inputCurrency || "BRL";
@@ -165,7 +162,7 @@ const NewSaleFeature = () => {
             ? Number(payment.totalInstallments || "1")
             : undefined,
           dueDate: payment.dueDate,
-          billingType: payment.billingType,
+          billingType: payment.gateway === "APPMAX" ? undefined : payment.billingType || undefined,
           ciclo: payment.paymentType === "SUBSCRIPTION"
             ? payment.ciclo || DEFAULT_SUBSCRIPTION_CYCLE
             : undefined,
@@ -187,9 +184,7 @@ const NewSaleFeature = () => {
 
   const hasValidPayments = payments.length > 0
     && payments.every((payment) => {
-      const amountOk = Number(payment.amount) > 0;
-      const baseOk = Boolean(payment.gateway && payment.paymentType && payment.dueDate && payment.billingType && amountOk);
-      if (!baseOk) return false;
+      if (!hasConfiguredPayment(payment)) return false;
       if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
         const installments = Number(payment.totalInstallments);
         return Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS;
@@ -287,13 +282,6 @@ const NewSaleFeature = () => {
     setPayments((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function getPayablePaymentDrafts() {
-    return payments.filter(
-      (payment): payment is SalePaymentDraft & { billingType: BillingType } =>
-        Number(payment.amount) > 0 && hasConfiguredBillingType(payment),
-    );
-  }
-
   const mutation = useMutation({
     mutationFn: async () => {
       if (!profile?.sub) {
@@ -347,14 +335,14 @@ const NewSaleFeature = () => {
         })),
       });
 
-      const payableDrafts = getPayablePaymentDrafts();
+      const payableDrafts = payments.filter(hasConfiguredPayment);
       const primaryClient = filledCustomers[0];
 
       for (let index = 0; index < payableDrafts.length; index += 1) {
         const draft = payableDrafts[index];
         const createdPayment = createdSale.payments[index];
 
-        if (!draft.generatePaymentLink || draft.gateway !== "ASAAS" || !createdPayment?.id) {
+        if (!draft.generatePaymentLink || draft.gateway !== "ASAAS" || !draft.billingType || !createdPayment?.id) {
           continue;
         }
 

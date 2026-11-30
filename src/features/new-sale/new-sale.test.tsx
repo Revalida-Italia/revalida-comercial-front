@@ -53,6 +53,9 @@ async function pick(triggerIndex: number, optionName: string | RegExp) {
   fireEvent.pointerDown(trigger, { pointerId: 1, button: 0, pointerType: "mouse" });
   fireEvent.click(trigger);
   const option = await screen.findByRole("option", { name: optionName });
+  if (optionName === "WISE") {
+    expect(screen.queryByRole("option", { name: "APPMAX" })).not.toBeInTheDocument();
+  }
   fireEvent.click(option);
 }
 
@@ -105,6 +108,7 @@ beforeEach(() => {
   });
   vi.mocked(listGatewayFees).mockResolvedValue([
     { gateway: "WISE", paymentOptions: [{ paymentType: "FULL_PAYMENT", feeRate: 0 }] },
+    { gateway: "APPMAX", paymentOptions: [{ paymentType: "FULL_PAYMENT", feeRate: 0, isActive: false }] },
   ]);
   vi.mocked(createSale).mockResolvedValue({ id: "sale-99", payments: [] } as never);
 });

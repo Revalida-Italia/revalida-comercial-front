@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
@@ -10,7 +10,6 @@ import {
   getSaleById,
   listGatewayFees,
   updateSale,
-  type BillingType,
   type CreateSaleCustomer,
   type SaleStatus,
 } from "@/services/commercialApi";
@@ -29,6 +28,7 @@ import {
 } from "./constants";
 import { brlAmountForSave, mapSaleToForm } from "./mapSaleToForm";
 import type { SalePaymentDraft } from "./types";
+import { hasConfiguredPayment } from "./payment-draft";
 import ConfirmStep from "./organisms/ConfirmStep";
 import CustomersStep from "./organisms/CustomersStep";
 import PaymentsStep from "./organisms/PaymentsStep";
@@ -67,6 +67,7 @@ const EditSaleFeature = () => {
   const [customers, setCustomers] = useState<CreateSaleCustomer[]>([{ ...EMPTY_CUSTOMER }]);
   const [courseDraft, setCourseDraft] = useState(() => emptyDraft(todayIso()));
   const [payments, setPayments] = useState<SalePaymentDraft[]>([{ ...EMPTY_PAYMENT }]);
+  const originalPayments = useRef<SalePaymentDraft[]>([]);
   const [status, setStatus] = useState<SaleStatus>("PENDING");
   const [soldAt, setSoldAt] = useState("");
   const [sellerId, setSellerId] = useState("");
@@ -153,7 +154,8 @@ const EditSaleFeature = () => {
         },
       });
     }
-    setPayments(form.payments.length > 0 ? form.payments : [{ ...EMPTY_PAYMENT }]);
+    originalPayments.current = form.payments.length > 0 ? form.payments : [{ ...EMPTY_PAYMENT }];
+    setPayments(originalPayments.current);
     setStatus(form.status);
     setSoldAt(form.soldAt);
     setSellerId(form.sellerId);
@@ -235,13 +237,9 @@ const EditSaleFeature = () => {
     return amount;
   }
 
-  function hasConfiguredBillingType(payment: SalePaymentDraft): payment is SalePaymentDraft & { billingType: BillingType } {
-    return Boolean(payment.gateway && payment.paymentType && payment.dueDate && payment.billingType);
-  }
-
   const configuredPayments = useMemo(
     () => payments
-      .filter((payment): payment is SalePaymentDraft & { billingType: BillingType } => Number(payment.amount) > 0 && hasConfiguredBillingType(payment))
+      .filter(hasConfiguredPayment)
       .map((payment) => {
         const rawAmount = Number(payment.amount);
         const inputCurrency = payment.inputCurrency || "BRL";
@@ -259,7 +257,7 @@ const EditSaleFeature = () => {
             ? Number(payment.totalInstallments || "1")
             : undefined,
           dueDate: payment.dueDate,
-          billingType: payment.billingType,
+          billingType: payment.gateway === "APPMAX" ? undefined : payment.billingType || undefined,
           ciclo: payment.paymentType === "SUBSCRIPTION"
             ? payment.ciclo || DEFAULT_SUBSCRIPTION_CYCLE
             : undefined,
@@ -283,9 +281,7 @@ const EditSaleFeature = () => {
 
   const hasValidPayments = payments.length > 0
     && payments.every((payment) => {
-      const amountOk = Number(payment.amount) > 0;
-      const baseOk = Boolean(payment.gateway && payment.paymentType && payment.dueDate && payment.billingType && amountOk);
-      if (!baseOk) return false;
+      if (!hasConfiguredPayment(payment)) return false;
       if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
         const installments = Number(payment.totalInstallments);
         return Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS;
@@ -402,7 +398,7 @@ const EditSaleFeature = () => {
           postalExpensesIncluded: courseDraft.services.postal,
           decreeIncluded: courseDraft.services.decree,
         } : {}),
-        payments: payments
+        payments: payments === originalPayments.current ? undefined : payments
           .filter((payment) => Number(payment.amount) > 0 && payment.gateway && payment.paymentType)
           .map((payment) => {
             const rawAmount = Number(payment.amount);
@@ -418,7 +414,7 @@ const EditSaleFeature = () => {
               paymentDate: payment.paymentDate || undefined,
               status: payment.status || undefined,
               ...(payment.notes?.trim() ? { notes: payment.notes.trim() } : {}),
-              ...(payment.billingType ? { billingType: payment.billingType as BillingType } : {}),
+              ...(payment.gateway !== "APPMAX" && payment.billingType ? { billingType: payment.billingType } : {}),
               ...(payment.paymentType === "SUBSCRIPTION" ? { ciclo: payment.ciclo } : {}),
               ...(["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)
                 ? { totalInstallments: Number(payment.totalInstallments || "1") }

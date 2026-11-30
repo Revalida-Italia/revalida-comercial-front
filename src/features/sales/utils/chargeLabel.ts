@@ -20,6 +20,9 @@ export function formatPaymentChargeLabel(payment: {
   if (isCancelledStatus(payment.status)) {
     return null;
   }
+  if (payment.gateway === "APPMAX") {
+    return "Cobrança: Checkout Appmax";
+  }
 
   const type = String(payment.paymentType ?? "").toUpperCase();
   const status = String(payment.status ?? "").toUpperCase();

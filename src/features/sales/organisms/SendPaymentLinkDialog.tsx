@@ -26,7 +26,7 @@ type SendPaymentLinkDialogProps = {
 };
 
 function paymentsOf(sale: SaleRecord): SalePayment[] {
-  return sale.payments ?? [];
+  return (sale.payments ?? []).filter((payment) => payment.gateway !== "APPMAX" && payment.linkPagamento);
 }
 
 function getDefaultPayment(sale: SaleRecord, initialPaymentId?: string): SalePayment | undefined {

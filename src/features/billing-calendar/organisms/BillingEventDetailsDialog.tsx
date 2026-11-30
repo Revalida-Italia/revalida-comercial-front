@@ -243,7 +243,7 @@ const BillingEventDetailsDialog = ({
               </div>
             )}
 
-            {canManageStatus && !isCancelled && (
+            {canManageStatus && !isCancelled && event.gateway !== "APPMAX" && (
               <div className="rounded-lg border border-border/80 bg-muted/10 p-3">
                 <p className="text-xs font-medium text-muted-foreground">Status do pagamento</p>
                 <div className="mt-2 flex flex-wrap gap-2">

@@ -158,7 +158,8 @@ const SaleDetails = () => {
   }
 
   const hasPaymentLink = saleHasPaymentLink(sale ?? {});
-  const hasPayments = (sale?.payments?.length ?? 0) > 0;
+  const hasAsaasCandidate = sale?.payments?.some((p) => p.gateway !== "APPMAX" && !p.linkPagamento);
+  const hasWhatsappLink = sale?.payments?.some((p) => p.gateway !== "APPMAX" && p.linkPagamento);
   const isArchived = String(sale?.status ?? "").toUpperCase() === "ARCHIVED";
 
   if (!sale) {
@@ -233,25 +234,23 @@ const SaleDetails = () => {
               Ver link
             </Button>
           )}
-          {canMutate && !hasPaymentLink && !isArchived && (
+          {canMutate && hasAsaasCandidate && !isArchived && (
             <Button
               type="button"
               size="sm"
               className="gap-1.5"
-              disabled={!hasPayments}
               onClick={() => setCreateLinkOpen(true)}
             >
               <Link2 className="h-4 w-4" />
               Link de pagamento
             </Button>
           )}
-          {canMutate && !isArchived && (
+          {canMutate && hasWhatsappLink && !isArchived && (
             <Button
               type="button"
               size="sm"
               variant="outline"
               className="gap-1.5"
-              disabled={!hasPaymentLink}
               onClick={() => setWhatsappOpen(true)}
             >
               <MessageCircle className="h-4 w-4" />

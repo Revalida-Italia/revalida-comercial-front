@@ -60,7 +60,7 @@ type AsaasPromptState = {
 
 const PaymentsStep = ({
   payments,
-  gatewayFees,
+  gatewayFees: feeGroups,
   gatewayFeesLoading,
   canGoNext,
   isEditMode = false,
@@ -79,6 +79,9 @@ const PaymentsStep = ({
   getFeeRate,
   paymentGrossValue,
 }: PaymentsStepProps) => {
+  const gatewayFees = feeGroups
+    .map((group) => ({ ...group, paymentOptions: group.paymentOptions.filter((option) => option.isActive !== false) }))
+    .filter((group) => group.paymentOptions.length > 0);
   const [asaasPrompt, setAsaasPrompt] = useState<AsaasPromptState>(null);
   const usesForeignCurrency = payments.some((payment) => payment.inputCurrency !== "BRL");
 
@@ -226,6 +229,12 @@ const PaymentsStep = ({
                 )}
 
                 <div className="grid gap-3 md:grid-cols-2">
+                  {payment.gateway === "APPMAX" ? (
+                    <p className="text-sm text-muted-foreground md:col-span-2">
+                      Após salvar a venda, gere o link nos detalhes do pagamento. O cliente escolhe Pix ou
+                      crédito no checkout Appmax. No crédito, pode parcelar em até 12x, com juros por conta dele a partir de 2x.
+                    </p>
+                  ) : (
                   <div className="space-y-1.5">
                     <Label>Meio de cobrança *</Label>
                     <Select
@@ -245,6 +254,7 @@ const PaymentsStep = ({
                       </SelectContent>
                     </Select>
                   </div>
+                  )}
 
                   {isSubscription && (
                     <div className="space-y-1.5">
@@ -379,7 +389,7 @@ const PaymentsStep = ({
                           {payment.paymentType === "SUBSCRIPTION" ? "Meses" : "Parcelas"}: <strong>{installments}</strong>
                         </p>
                       )}
-                      {payment.billingType && (
+                      {payment.gateway !== "APPMAX" && payment.billingType && (
                         <p>
                           Meio de cobrança:{" "}
                           <strong>

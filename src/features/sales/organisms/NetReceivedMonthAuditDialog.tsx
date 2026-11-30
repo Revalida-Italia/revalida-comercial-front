@@ -51,6 +51,7 @@ type AuditSaleRow = {
 
 const GATEWAY_LABELS: Record<string, string> = {
   HOTMART: "Hotmart",
+  APPMAX: "Appmax",
   NUBANK: "Nubank",
   PAYPAL: "PayPal",
   ASAAS: "Asaas",

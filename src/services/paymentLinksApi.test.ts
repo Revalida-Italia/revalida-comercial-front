@@ -31,7 +31,7 @@ describe("payment link API", () => {
   });
 
   it("keeps STRIPE on the gateway union used by the dashboard", () => {
-    expect(PAYMENT_GATEWAYS).toEqual(["NUBANK", "HOTMART", "PAYPAL", "ASAAS", "WISE", "STRIPE"]);
+    expect(PAYMENT_GATEWAYS).toEqual(["NUBANK", "HOTMART", "PAYPAL", "ASAAS", "WISE", "STRIPE", "APPMAX"]);
   });
 
   it("posts a BRL Stripe checkout without amount", async () => {

@@ -35,6 +35,7 @@ import { displayPhone } from "@/features/contracts/contractFormModel";
 import { formatDate } from "@/shared/utils/format";
 import { t } from "@/i18n";
 import type { CourseSummaryModel } from "@/features/new-sale/courses/copy";
+import { AppmaxLinkButton } from "@/features/sales/molecules/AppmaxLinkButton";
 
 type PaymentValueLike = {
   amount: string | number;
@@ -276,7 +277,8 @@ const SaleSummary = ({
                 const isPaid = normalizedStatus === "PAID";
                 const isCancelled = normalizedStatus === "CANCELLED";
                 const isUpdating = Boolean(payment.id && updatingPaymentId === payment.id);
-                const canManageThisPayment = canManagePaymentStatus && Boolean(payment.id) && !isCancelled;
+                const isAppmax = payment.gateway === "APPMAX";
+                const canManageThisPayment = !isAppmax && canManagePaymentStatus && Boolean(payment.id) && !isCancelled;
                 const commissionAlreadyPaid = String(payment.commission?.status ?? "").toUpperCase() === "PAID";
                 const canOpenStripeCheckout = Boolean(
                   onOpenStripeCheckout && payment.id && payment.gateway === "STRIPE",
@@ -343,6 +345,9 @@ const SaleSummary = ({
                     isPaying={Boolean(payment.id && payingCommissionPaymentId === payment.id)}
                     onPay={payment.id && onPayCommission ? () => onPayCommission(payment.id!) : undefined}
                   />
+                  {isAppmax && saleId && payment.id && payment.status === "PENDING" && !payment.linkPagamento && (
+                    <AppmaxLinkButton saleId={saleId} paymentId={payment.id} />
+                  )}
                   {payment.linkPagamento && (
                     <div className="mt-2 space-y-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
                       <p className="text-xs font-medium text-muted-foreground">Link de pagamento</p>

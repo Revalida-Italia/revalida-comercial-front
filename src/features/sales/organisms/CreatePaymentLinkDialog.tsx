@@ -81,7 +81,7 @@ const CreatePaymentLinkDialog = ({ sale, open, onOpenChange }: CreatePaymentLink
 
   const gatewayFeesQuery = useQuery({
     queryKey: ["gateway-fees"],
-    queryFn: listGatewayFees,
+    queryFn: () => listGatewayFees(),
     enabled: open,
   });
 

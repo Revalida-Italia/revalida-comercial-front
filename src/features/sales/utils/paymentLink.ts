@@ -7,7 +7,8 @@ export function saleHasPaymentLink(sale: { payments?: { linkPagamento?: string |
 }
 
 export function getDefaultPaymentWithoutLink(payments: SalePayment[]): SalePayment | undefined {
-  return payments.find((payment) => !payment.linkPagamento) ?? payments[0];
+  // This dialog creates an Asaas charge. Appmax links are issued per payment.
+  return payments.find((payment) => payment.gateway !== "APPMAX" && !payment.linkPagamento);
 }
 
 export function salePaymentToDraft(payment: SalePayment): SalePaymentDraft {

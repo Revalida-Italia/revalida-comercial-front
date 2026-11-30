@@ -172,6 +172,8 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
   const hasPayments = (sale.payments?.length ?? 0) > 0;
   const hasStripePayment = sale.payments?.some((payment) => payment.gateway === "STRIPE") ?? false;
   const hasHotmartCheckout = saleOffersHotmartCheckout(sale);
+  const hasAsaasCandidate = sale.payments?.some((p) => p.gateway !== "APPMAX" && !p.linkPagamento);
+  const hasWhatsappLink = sale.payments?.some((p) => p.gateway !== "APPMAX" && p.linkPagamento);
   const isArchived = String(sale.status).toUpperCase() === "ARCHIVED";
   const subscriptionCancelled =
     subscriptionProgress != null
@@ -185,7 +187,7 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
   const currency = sale.currency || "BRL";
   const showStripe = canMutate && !isArchived && hasStripePayment && !subscriptionCancelled && saleAllowsStripeCheckoutLink(sale);
   const showViewLink = hasPaymentLink && !subscriptionCancelled;
-  const showCreateLink = canMutate && !hasPaymentLink && !isArchived && !subscriptionCancelled;
+  const showCreateLink = canMutate && (hasAsaasCandidate || !hasPayments) && !isArchived && !subscriptionCancelled;
   const showWhatsapp = canMutate && !isArchived;
   const showEdit = canMutate && !isArchived;
   const canArchive = !archiveActions.isArchived && (isAdmin || isSaleOwner(sale));
@@ -257,7 +259,8 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
                   <LinkIcon className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </IconTip>
-            ) : showCreateLink ? (
+            ) : null}
+            {showCreateLink ? (
               <IconTip tip={hasPayments ? t("sales.actions.createLinkTitle") : t("sales.actions.noPayments")}>
                 <Button
                   type="button"
@@ -331,8 +334,8 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
                     <button
                       type="button"
                       className="block w-full px-2 py-2 text-left text-sm disabled:opacity-50"
-                      disabled={!hasPaymentLink}
-                      onClick={() => { if (hasPaymentLink) setWhatsappOpen(true); }}
+                      disabled={!hasWhatsappLink}
+                      onClick={() => { if (hasWhatsappLink) setWhatsappOpen(true); }}
                     >
                       {t("sales.actions.whatsapp")}
                     </button>

@@ -286,7 +286,7 @@ export interface CreateSalePayment {
   amount: number;
   totalInstallments?: number;
   dueDate?: string;
-  billingType: BillingType;
+  billingType?: BillingType;
   ciclo?: SubscriptionCycle;
   paymentDate?: string;
   status?: string;
@@ -421,7 +421,7 @@ export type DeleteSaleResult = {
   remoteInstallmentsNotCancelled: boolean;
 };
 
-export type PaymentGateway = "NUBANK" | "HOTMART" | "PAYPAL" | "ASAAS" | "WISE" | "STRIPE";
+export type PaymentGateway = "NUBANK" | "HOTMART" | "PAYPAL" | "ASAAS" | "WISE" | "STRIPE" | "APPMAX";
 
 export interface SalesDashboardRequest {
   sellerId?: string;
@@ -583,6 +583,15 @@ function unwrapSale(payload: SaleByIdEnvelope | ApiEnvelope<SaleRecord> | SaleRe
   }
 
   throw new Error("Resposta de /sales/:id fora do contrato esperado.");
+}
+
+export async function createAppmaxPaymentLink(saleId: string, paymentId: string) {
+  const response = await apiRequest<{ data: { checkoutUrl: string } }>(
+    CORE_API_URL,
+    `/sales/${encodeURIComponent(saleId)}/payments/${encodeURIComponent(paymentId)}/appmax-link`,
+    { method: "POST" },
+  );
+  return response.data.checkoutUrl;
 }
 
 export async function getSaleById(id: string): Promise<SaleRecord> {
@@ -797,6 +806,10 @@ export async function createAsaasPaymentLinkForSale(
 
   if (!payment) {
     throw new Error("Pagamento não encontrado.");
+  }
+
+  if (payment.gateway === "APPMAX") {
+    throw new Error("Gere o link Appmax nos detalhes do pagamento.");
   }
 
   if (payment.linkPagamento) {
