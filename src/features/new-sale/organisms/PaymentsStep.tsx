@@ -137,10 +137,12 @@ const PaymentsStep = ({
             const feeRate = getFeeRate(payment.gateway, payment.paymentType);
             const amount = Number(payment.amount);
             const installments = Number(payment.totalInstallments) || 1;
-            const paymentValue = paymentGrossValue(payment);
             const inputCurrency = payment.inputCurrency || "BRL";
             const isSplitOrSubscription = ["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType);
             const isSubscription = payment.paymentType === "SUBSCRIPTION";
+            const isIssuedCharge = Number(payment.installmentNumber) > 0;
+            const grossValue = paymentGrossValue(payment);
+            const paymentValue = isEditMode && (isSubscription || isIssuedCharge) ? amount : grossValue;
             const isAsaas = payment.gateway === "ASAAS";
             const brlEquivalent = inputCurrency === "BRL" || !exchangeRates
               ? null

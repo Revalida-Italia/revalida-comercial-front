@@ -15,7 +15,7 @@ type SaleDetailPreviewProps = {
   readOnly?: boolean;
   canManagePaymentStatus?: boolean;
   updatingPaymentId?: string | null;
-  onMarkPaymentPaid?: (paymentId: string) => void;
+  onMarkPaymentPaid?: (paymentId: string, paidAt: string) => void;
   onMarkPaymentPending?: (paymentId: string) => void;
   onOpenStripeCheckout?: (paymentId: string) => void;
   canPayCommission?: boolean;

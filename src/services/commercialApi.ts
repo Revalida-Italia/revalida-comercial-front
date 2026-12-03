@@ -299,6 +299,9 @@ export interface UpdateSalePayment {
   billingType?: BillingType;
   ciclo?: SubscriptionCycle;
   linkPagamento?: string;
+  cobrancaExternalId?: string;
+  /** Existing Asaas subscription. Sending it keeps the same subscription on save. */
+  asaasSubscriptionId?: string;
 }
 
 export interface UpdateSaleInput {
@@ -308,6 +311,8 @@ export interface UpdateSaleInput {
   /** true só quando algum pagamento foi informado em moeda ≠ BRL */
   saveExchange?: boolean;
   originalCurrency?: DisplayCurrency;
+  /** Existing Asaas subscription of this sale. */
+  asaasSubscriptionId?: string;
   clients?: UpdateSaleClient[];
   items?: UpdateSaleItem[];
   payments?: UpdateSalePayment[];

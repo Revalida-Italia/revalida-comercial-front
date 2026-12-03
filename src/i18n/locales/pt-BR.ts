@@ -65,6 +65,12 @@ export const ptBR = {
       sellerUnknown: "Vendedor não informado",
       noEmail: "sem email",
     },
+    markPaid: {
+      action: "Marcar como pago",
+      title: "Marcar como pago",
+      date: "Data do pagamento",
+      confirm: "Confirmar",
+    },
     actions: {
       paymentLink: "Link de pagamento",
       paymentLinkShort: "Link",

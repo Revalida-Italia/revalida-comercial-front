@@ -27,7 +27,9 @@ import {
   MAX_INSTALLMENTS,
   STEP_LABELS,
 } from "./constants";
-import { brlAmountForSave, mapSaleToForm } from "./mapSaleToForm";
+import { buildUpdateSalePayments } from "./buildSaleUpdate";
+import { mapSaleToForm } from "./mapSaleToForm";
+import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/utils/payment";
 import type { SaleItemDraft, SalePaymentDraft } from "./types";
 import ConfirmStep from "./organisms/ConfirmStep";
 import CustomersStep from "./organisms/CustomersStep";
@@ -35,12 +37,6 @@ import PaymentsStep from "./organisms/PaymentsStep";
 import ProductStep from "./organisms/ProductStep";
 import SaleSummary from "@/features/new-sale/organisms/SaleSummary";
 import StepIndicator from "./organisms/StepIndicator";
-
-type PaymentValueLike = {
-  amount: string | number;
-  paymentType: string;
-  totalInstallments?: string | number;
-};
 
 function parseStep(value: string | null): number {
   const parsed = Number(value);
@@ -198,13 +194,23 @@ const EditSaleFeature = () => {
     return feeRate ?? 0;
   }
 
-  function paymentGrossValue(payment: PaymentValueLike): number {
-    const amount = Number(payment.amount);
-    if (!amount) return 0;
-    if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
-      return amount * (Number(payment.totalInstallments || "1") || 1);
-    }
-    return amount;
+  function paymentGrossValue(payment: SalePaymentDraft): number {
+    return getPaymentGrossValue(
+      {
+        amount: payment.amount,
+        paymentType: payment.paymentType,
+        totalInstallments: payment.totalInstallments,
+        installmentNumber: payment.installmentNumber,
+        dueDate: payment.dueDate,
+      },
+      payments.map((item) => ({
+        amount: item.amount,
+        paymentType: item.paymentType,
+        totalInstallments: item.totalInstallments,
+        installmentNumber: item.installmentNumber,
+        dueDate: item.dueDate,
+      })),
+    );
   }
 
   function hasConfiguredBillingType(payment: SalePaymentDraft): payment is SalePaymentDraft & { billingType: BillingType } {
@@ -224,12 +230,14 @@ const EditSaleFeature = () => {
             : 0;
 
         return {
+          id: payment.id,
           gateway: payment.gateway,
           paymentType: payment.paymentType,
           amount: amountInBrl,
           totalInstallments: ["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)
             ? Number(payment.totalInstallments || "1")
             : undefined,
+          installmentNumber: payment.installmentNumber,
           dueDate: payment.dueDate,
           billingType: payment.billingType,
           ciclo: payment.paymentType === "SUBSCRIPTION"
@@ -242,7 +250,25 @@ const EditSaleFeature = () => {
   );
 
   const commissionBreakdown = useMemo(
-    () => buildCommissionBreakdown(configuredPayments, commissionRate),
+    () => buildCommissionBreakdown(
+      configuredPayments.map((payment) => (
+        Number(payment.installmentNumber) > 0 || isMonthlySubscriptionPayment(payment, configuredPayments)
+          ? {
+            gateway: payment.gateway,
+            paymentType: "ONE_TIME",
+            amount: payment.amount,
+            feeRate: payment.feeRate,
+          }
+          : {
+            gateway: payment.gateway,
+            paymentType: payment.paymentType,
+            amount: payment.amount,
+            feeRate: payment.feeRate,
+            totalInstallments: payment.totalInstallments,
+          }
+      )),
+      commissionRate,
+    ),
     [configuredPayments, commissionRate],
   );
 
@@ -377,29 +403,14 @@ const EditSaleFeature = () => {
           ...(c.email ? { email: c.email } : {}),
         })),
         items: selectedSaleItems,
-        payments: payments
-          .filter((payment) => Number(payment.amount) > 0 && payment.gateway && payment.paymentType)
-          .map((payment) => {
-            const rawAmount = Number(payment.amount);
-            const inputCurrency = payment.inputCurrency || "BRL";
-            const amountInBrl = brlAmountForSave(payment, exchangeRatesQuery.data?.rates);
-
-            return {
-              type: payment.paymentType,
-              gateway: payment.gateway,
-              amount: amountInBrl,
-              ...(needsExchangeRates && inputCurrency === originalCurrency ? { originalAmount: rawAmount } : {}),
-              dueDate: payment.dueDate || undefined,
-              paymentDate: payment.paymentDate || undefined,
-              status: payment.status || undefined,
-              ...(payment.notes?.trim() ? { notes: payment.notes.trim() } : {}),
-              ...(payment.billingType ? { billingType: payment.billingType as BillingType } : {}),
-              ...(payment.paymentType === "SUBSCRIPTION" ? { ciclo: payment.ciclo } : {}),
-              ...(["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)
-                ? { totalInstallments: Number(payment.totalInstallments || "1") }
-                : {}),
-            };
-          }),
+        ...(saleQuery.data?.asaasSubscriptionId
+          ? { asaasSubscriptionId: saleQuery.data.asaasSubscriptionId }
+          : {}),
+        payments: buildUpdateSalePayments(payments, {
+          rates: exchangeRatesQuery.data?.rates,
+          saveExchange: needsExchangeRates,
+          ...(needsExchangeRates ? { originalCurrency } : {}),
+        }),
       });
     },
     onSuccess: async () => {

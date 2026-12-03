@@ -22,6 +22,15 @@ export type SalePaymentDraft = {
   /** Amount and currency as loaded, so an unchanged edit keeps the stored reais. */
   loadedAmount?: string;
   loadedCurrency?: DisplayCurrency;
+  /** Existing payment. Absent on a row added in this edit. */
+  id?: string;
+  installmentNumber?: number;
+  linkPagamento?: string;
+  cobrancaExternalId?: string;
+  /** Asaas subscription already created for this sale. */
+  asaasSubscriptionId?: string;
+  /** Status returned by the sale, before the form default. */
+  loadedStatus?: string;
 };
 
 export type SaleItemDraft = {
