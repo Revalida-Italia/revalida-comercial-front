@@ -21,9 +21,9 @@ import {
   type CommissionPayView,
 } from "@/features/sales/utils/commissionStatus";
 import { formatCurrency } from "@/shared/utils/format";
+import MarkPaymentPaidButton from "@/features/sales/organisms/MarkPaymentPaidButton";
 import {
   CalendarDays,
-  CircleCheck,
   Clock3,
   CreditCard,
   ExternalLink,
@@ -39,7 +39,7 @@ type BillingEventDetailsDialogProps = {
   canManageStatus?: boolean;
   isUpdatingStatus?: boolean;
   onOpenChange: (open: boolean) => void;
-  onMarkPaid?: () => void;
+  onMarkPaid?: (paidAt: string) => void;
   onMarkPending?: () => void;
   canPayCommission?: boolean;
   isPayingCommission?: boolean;
@@ -247,21 +247,14 @@ const BillingEventDetailsDialog = ({
               <div className="rounded-lg border border-border/80 bg-muted/10 p-3">
                 <p className="text-xs font-medium text-muted-foreground">Status do pagamento</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {!isPaid ? (
-                    <Button
-                      type="button"
+                  {!isPaid && onMarkPaid ? (
+                    <MarkPaymentPaidButton
                       className="gap-2"
-                      disabled={isUpdatingStatus}
-                      onClick={onMarkPaid}
-                    >
-                      {isUpdatingStatus ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <CircleCheck className="h-4 w-4" />
-                      )}
-                      Marcar como pago
-                    </Button>
-                  ) : (
+                      pending={isUpdatingStatus}
+                      onConfirm={onMarkPaid}
+                    />
+                  ) : null}
+                  {isPaid ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -277,7 +270,7 @@ const BillingEventDetailsDialog = ({
                       )}
                       Marcar como pendente
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               </div>
             )}

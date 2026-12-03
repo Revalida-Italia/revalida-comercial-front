@@ -8,6 +8,9 @@ export interface SalesFiltersCardProps {
   onStatusChange?: (value: string) => void;
   onExchangeScopeChange?: (value: string) => void;
   onClearFilters: () => void;
+  duplicateOnly?: boolean;
+  onDuplicateOnlyChange?: (value: boolean) => void;
+  duplicatesUnavailable?: boolean;
   compact?: boolean;
   showStatusFilter?: boolean;
 }

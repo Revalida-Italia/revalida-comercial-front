@@ -10,6 +10,7 @@ import { fetchExchangeRates } from "@/services/exchangeRatesApi";
 import { convertToBrl, isDisplayCurrency } from "@/shared/utils/exchange";
 import { getProfile } from "@/lib/session";
 import { canGenerateContracts } from "@/features/contracts/access";
+import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
 import {
   DEFAULT_SUBSCRIPTION_CYCLE,
   EMPTY_CUSTOMER,
@@ -41,6 +42,7 @@ const NewSaleFeature = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const profile = getProfile();
+  const asaasNewSalesEnabled = useAsaasNewSalesEnabled();
 
   const [step, setStep] = useState(1);
 
@@ -225,6 +227,10 @@ const NewSaleFeature = () => {
         return payment;
       }
 
+      if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) {
+        return payment;
+      }
+
       const gatewayChanged = payment.gateway !== gateway;
 
       return {
@@ -241,6 +247,7 @@ const NewSaleFeature = () => {
       if (i !== index) return payment;
       if (field === "gateway") {
         const gateway = String(value);
+        if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) return payment;
         return {
           ...payment,
           gateway,
@@ -301,6 +308,9 @@ const NewSaleFeature = () => {
       }
       if (wantsPaymentLink && !filledCustomers[0]?.document?.trim()) {
         throw new Error("Informe o CPF do cliente para gerar o link de pagamento.");
+      }
+      if (payments.some((payment) => introducesNewAsaas(payment, asaasNewSalesEnabled))) {
+        throw new Error(asaasNewSalesUnavailableMessage());
       }
 
       const originalCurrency = (payments.find((p) => p.inputCurrency && p.inputCurrency !== "BRL")
@@ -437,6 +447,7 @@ const NewSaleFeature = () => {
               ratesLoading={exchangeRatesQuery.isLoading || exchangeRatesQuery.isFetching}
               ratesError={exchangeRatesQuery.isError}
               customerHasDocument={Boolean(filledCustomers[0]?.document?.trim())}
+              asaasNewSalesEnabled={asaasNewSalesEnabled}
               onUpdatePayment={updatePayment}
               onSetPaymentGateway={setPaymentGateway}
               onAddPayment={addPayment}
