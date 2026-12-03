@@ -59,6 +59,7 @@ export const ptBR = {
       subscriptionSettled: "Assinatura quitada",
       subscriptionCancelled: "Assinatura cancelada",
       paymentsCount: "{count} pagos · {pending} pendentes",
+      duplicateSubscription: "Conferir assinatura",
       unknownClient: "Cliente não informado",
       clientFallback: "Cliente",
       unknownProduct: "Produto não informado",
@@ -125,6 +126,7 @@ export const ptBR = {
     },
     filters: {
       allMethods: "Todas as formas de pagamento",
+      duplicateSubscription: "Assinatura duplicada",
     },
     paymentLink: {
       title: "Criar link de pagamento",

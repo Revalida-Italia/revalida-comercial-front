@@ -18,6 +18,7 @@ import {
   Archive,
   ChevronDown,
   Eye,
+  Files,
   FileText,
   Link as LinkIcon,
   MessageCircle,
@@ -51,6 +52,7 @@ import ViewPaymentLinkDialog from "./ViewPaymentLinkDialog";
 
 type SaleListCardProps = {
   sale: SaleRecord;
+  duplicateSubscription?: boolean;
 };
 
 const ACTION =
@@ -149,7 +151,7 @@ function NumberCell({ label, value, children }: { label: string; value: string; 
   );
 }
 
-const SaleListCard = ({ sale }: SaleListCardProps) => {
+const SaleListCard = ({ sale, duplicateSubscription = false }: SaleListCardProps) => {
   const profile = getProfile();
   const isAdmin = hasRole("ADMIN");
   const canMutate = canMutateSales(profile?.role);
@@ -219,9 +221,15 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
         <p title={meta} className="sale-card-meta truncate text-[13px] text-muted-foreground">
           {sellerName} · {formatDate(sale.soldAt)}
         </p>
-        <p title={clientTitle} className="sale-card-clients flex min-w-0 items-baseline gap-1 text-[13px] text-foreground">
+        <p title={clientTitle} className="sale-card-clients flex min-w-0 items-center gap-1.5 text-[13px] text-foreground">
           <span className="min-w-0 truncate">{names[0] ?? clientTitle}</span>
           {extraClients > 0 ? <span className="shrink-0 tabular-nums">+{extraClients}</span> : null}
+          {duplicateSubscription ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+              <Files className="h-3 w-3" aria-hidden="true" />
+              {t("sales.card.duplicateSubscription")}
+            </span>
+          ) : null}
         </p>
 
         <div className="sale-card-nums">

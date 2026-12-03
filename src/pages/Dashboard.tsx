@@ -8,10 +8,11 @@ import SalesDashboardFeature from "@/features/sales-dashboard/SalesDashboardFeat
 import { t } from "@/i18n";
 import { canViewGlobalSalesExtras, getProfile } from "@/lib/session";
 import { canMutateSales } from "@/services/usersApi";
-import { listSales, type ExchangeScope } from "@/services/commercialApi";
+import { listAsaasDuplicates, listSales, type ExchangeScope } from "@/services/commercialApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
+import { duplicateSaleIds } from "@/features/sales/asaasDuplicates";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useDebounce } from "use-debounce";
 
 const Dashboard = () => {
@@ -20,6 +21,7 @@ const Dashboard = () => {
   const [gateway, setGateway] = useState("all");
   const [status, setStatus] = useState("all");
   const [exchangeScope, setExchangeScope] = useState<ExchangeScope>("all");
+  const [duplicateOnly, setDuplicateOnly] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>("BRL");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
@@ -34,20 +36,32 @@ const Dashboard = () => {
     }),
   });
 
+  const duplicatesQuery = useQuery({
+    queryKey: ["sales", "asaas-duplicates"],
+    queryFn: listAsaasDuplicates,
+  });
+
   const handleClearFilters = () => {
     setSearchTerm("");
     setGateway("all");
     setStatus("all");
     setExchangeScope("all");
+    setDuplicateOnly(false);
   };
 
-  const sales = salesQuery.data?.sales ?? [];
+  const sales = useMemo(() => salesQuery.data?.sales ?? [], [salesQuery.data?.sales]);
+  const duplicateIds = useMemo(
+    () => duplicateSaleIds(sales, duplicatesQuery.data ?? []),
+    [sales, duplicatesQuery.data],
+  );
+  const visibleSales = duplicateOnly ? sales.filter((sale) => duplicateIds.has(sale.id)) : sales;
   const filtersActive = Boolean(
     searchTerm.trim()
     || debouncedSearchTerm.trim()
     || gateway !== "all"
     || status !== "all"
-    || exchangeScope !== "all",
+    || exchangeScope !== "all"
+    || duplicateOnly,
   );
   const summary = salesQuery.data?.summary ?? {
     totalSales: 0,
@@ -103,6 +117,8 @@ const Dashboard = () => {
           onStatusChange={setStatus}
           onExchangeScopeChange={(value) => setExchangeScope(value as ExchangeScope)}
           onClearFilters={handleClearFilters}
+          duplicateOnly={duplicateOnly}
+          onDuplicateOnlyChange={setDuplicateOnly}
           compact
           showStatusFilter={canSeeGlobalSalesExtras}
         />
@@ -149,14 +165,14 @@ const Dashboard = () => {
               {t("sales.list.retry")}
             </Button>
           </div>
-        ) : sales.length === 0 && filtersActive ? (
+        ) : visibleSales.length === 0 && filtersActive ? (
           <div className="rounded-md bg-card p-6 shadow-[0_1px_2px_rgba(36,56,79,0.06)]">
             <p className="text-sm">{t("sales.list.emptyFiltered")}</p>
             <Button type="button" variant="outline" className="mt-3" onClick={handleClearFilters}>
               {t("sales.list.clearFilters")}
             </Button>
           </div>
-        ) : sales.length === 0 ? (
+        ) : visibleSales.length === 0 ? (
           <div className="rounded-md bg-card p-6 shadow-[0_1px_2px_rgba(36,56,79,0.06)]">
             <p className="text-sm">{t("sales.list.empty")}</p>
             {canMutateSales(getProfile()?.role) ? (
@@ -167,8 +183,8 @@ const Dashboard = () => {
           </div>
         ) : (
           <div className="sale-list">
-            {sales.map((sale) => (
-              <SaleListCard key={sale.id} sale={sale} />
+            {visibleSales.map((sale) => (
+              <SaleListCard key={sale.id} sale={sale} duplicateSubscription={duplicateIds.has(sale.id)} />
             ))}
           </div>
         )}

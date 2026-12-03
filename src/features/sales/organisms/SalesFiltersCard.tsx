@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Files, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ const SalesFiltersCard = ({
   onStatusChange,
   onExchangeScopeChange,
   onClearFilters,
+  duplicateOnly = false,
+  onDuplicateOnlyChange,
   compact = false,
   showStatusFilter = false,
 }: SalesFiltersCardProps) => {
@@ -39,7 +41,21 @@ const SalesFiltersCard = ({
     Boolean(searchTerm)
     || gateway !== "all"
     || (showStatusFilter && status !== "all")
-    || exchangeScope !== "all";
+    || exchangeScope !== "all"
+    || duplicateOnly;
+
+  const duplicateFilter = onDuplicateOnlyChange ? (
+    <Button
+      type="button"
+      variant={duplicateOnly ? "secondary" : "outline"}
+      aria-pressed={duplicateOnly}
+      onClick={() => onDuplicateOnlyChange(!duplicateOnly)}
+      className={cn("h-10 shrink-0", compact && "border-border/80 shadow-sm")}
+    >
+      <Files className="mr-1.5 h-4 w-4" aria-hidden="true" />
+      {t("sales.filters.duplicateSubscription")}
+    </Button>
+  ) : null;
 
   const exchangeSelect = onExchangeScopeChange ? (
     <Select value={exchangeScope} onValueChange={onExchangeScopeChange}>
@@ -115,6 +131,7 @@ const SalesFiltersCard = ({
 
         {exchangeSelect ? <div className="rounded-md bg-muted-foreground/10 p-2">{exchangeSelect}</div> : null}
         {statusSelect ? <div className="rounded-md bg-muted-foreground/10 p-2">{statusSelect}</div> : null}
+        {duplicateFilter ? <div className="rounded-md bg-muted-foreground/10 p-2">{duplicateFilter}</div> : null}
 
         {hasActiveFilters && (
           <div className="rounded-md bg-muted-foreground/10 p-2">
@@ -183,6 +200,8 @@ const SalesFiltersCard = ({
               {statusSelect}
             </div>
           ) : null}
+
+          {duplicateFilter ? <div className="flex items-end">{duplicateFilter}</div> : null}
         </div>
       </CardContent>
     </Card>

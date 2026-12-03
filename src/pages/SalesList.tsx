@@ -6,11 +6,12 @@ import SaleListCard from "@/features/sales/organisms/SaleListCard";
 import SalesFiltersCard from "@/features/sales/organisms/SalesFiltersCard";
 import SalesSummaryCards from "@/features/sales/organisms/SalesSummaryCards";
 import { canViewGlobalSalesExtras } from "@/lib/session";
-import { listSales } from "@/services/commercialApi";
+import { duplicateSaleIds } from "@/features/sales/asaasDuplicates";
+import { listAsaasDuplicates, listSales } from "@/services/commercialApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useDebounce } from "use-debounce";
 
 const SalesList = () => {
@@ -18,6 +19,7 @@ const SalesList = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [gateway, setGateway] = useState("all");
   const [status, setStatus] = useState("all");
+  const [duplicateOnly, setDuplicateOnly] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>("BRL");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
 
@@ -31,13 +33,24 @@ const SalesList = () => {
     }),
   });
 
+  const duplicatesQuery = useQuery({
+    queryKey: ["sales", "asaas-duplicates"],
+    queryFn: listAsaasDuplicates,
+  });
+
   const handleClearFilters = () => {
     setSearchTerm("");
     setGateway("all");
     setStatus("all");
+    setDuplicateOnly(false);
   };
 
-  const sales = salesQuery.data?.sales ?? [];
+  const sales = useMemo(() => salesQuery.data?.sales ?? [], [salesQuery.data?.sales]);
+  const duplicateIds = useMemo(
+    () => duplicateSaleIds(sales, duplicatesQuery.data ?? []),
+    [sales, duplicatesQuery.data],
+  );
+  const visibleSales = duplicateOnly ? sales.filter((sale) => duplicateIds.has(sale.id)) : sales;
   const summary = salesQuery.data?.summary ?? {
     totalSales: 0,
     totalAmount: 0,
@@ -82,6 +95,8 @@ const SalesList = () => {
         onGatewayChange={setGateway}
         onStatusChange={setStatus}
         onClearFilters={handleClearFilters}
+        duplicateOnly={duplicateOnly}
+        onDuplicateOnlyChange={setDuplicateOnly}
         showStatusFilter={canSeeGlobalSalesExtras}
       />
 
@@ -118,11 +133,11 @@ const SalesList = () => {
                 </Card>
               ))}
             </div>
-          ) : sales.length === 0 ? (
+          ) : visibleSales.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhuma venda encontrada.</p>
           ) : (
-            sales.map((sale) => (
-              <SaleListCard key={sale.id} sale={sale} />
+            visibleSales.map((sale) => (
+              <SaleListCard key={sale.id} sale={sale} duplicateSubscription={duplicateIds.has(sale.id)} />
             ))
           )}
         </CardContent>

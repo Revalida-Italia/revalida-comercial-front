@@ -501,6 +501,66 @@ export async function listSales(options?: ListSalesOptions): Promise<SalesListRe
   throw new Error("Resposta de /sales fora do contrato esperado.");
 }
 
+export interface AsaasDuplicateSubscription {
+  customerId: string;
+  studentName: string;
+  saleId: string;
+  subscriptionIds: string[];
+  linkedSubscriptionId: string | null;
+  value: number;
+  nextDueDate: string | null;
+  hasPaidCharge: boolean;
+}
+
+function textOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function duplicateRows(payload: unknown): unknown[] | null {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return null;
+  const data = (payload as { data?: unknown }).data;
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== "object") return null;
+  const nested = data as { duplicates?: unknown; items?: unknown };
+  if (Array.isArray(nested.duplicates)) return nested.duplicates;
+  if (Array.isArray(nested.items)) return nested.items;
+  return null;
+}
+
+function readDuplicate(row: unknown): AsaasDuplicateSubscription | null {
+  if (!row || typeof row !== "object") return null;
+  const record = row as Record<string, unknown>;
+  const subscriptionIds = Array.isArray(record.subscriptionIds)
+    ? record.subscriptionIds.map(textOrEmpty).filter(Boolean)
+    : [];
+  const linkedSubscriptionId = textOrEmpty(record.linkedSubscriptionId) || null;
+  const saleId = textOrEmpty(record.saleId);
+  if (!saleId && subscriptionIds.length === 0 && !linkedSubscriptionId) return null;
+  const amount = Number(record.value);
+  return {
+    customerId: textOrEmpty(record.customerId),
+    studentName: textOrEmpty(record.studentName),
+    saleId,
+    subscriptionIds,
+    linkedSubscriptionId,
+    value: Number.isFinite(amount) ? amount : 0,
+    nextDueDate: textOrEmpty(record.nextDueDate) || null,
+    hasPaidCharge: record.hasPaidCharge === true,
+  };
+}
+
+export async function listAsaasDuplicates(): Promise<AsaasDuplicateSubscription[]> {
+  const payload = await apiRequest<unknown>(CORE_API_URL, "/sales/asaas-duplicates");
+  const rows = duplicateRows(payload);
+  if (!rows) {
+    throw new Error("Não foi possível ler as assinaturas duplicadas.");
+  }
+  return rows
+    .map(readDuplicate)
+    .filter((row): row is AsaasDuplicateSubscription => row !== null);
+}
+
 export async function createSale(input: CreateSaleInput): Promise<SaleRecord> {
   const payload = await apiRequest<SaleByIdEnvelope | ApiEnvelope<SaleRecord> | SaleRecord>(
     CORE_API_URL,
