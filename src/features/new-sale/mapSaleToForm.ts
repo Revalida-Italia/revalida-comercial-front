@@ -98,6 +98,7 @@ export function mapSaleToForm(sale: SaleRecord): SaleFormState {
         const entry = paymentEntry(sale, payment);
         return {
           gateway: payment.gateway,
+          loadedGateway: payment.gateway,
           paymentType: payment.type,
           amount: entry.amount,
           inputCurrency: entry.inputCurrency,
@@ -110,8 +111,16 @@ export function mapSaleToForm(sale: SaleRecord): SaleFormState {
           ciclo: (payment.ciclo as SubscriptionCycle) || DEFAULT_SUBSCRIPTION_CYCLE,
           paymentDate: toDateInput(payment.paymentDate),
           status: payment.status || "PENDING",
+          loadedStatus: payment.status?.trim() || "",
           notes: payment.notes || "",
           generatePaymentLink: false,
+          id: payment.id,
+          ...(payment.installmentNumber ? { installmentNumber: payment.installmentNumber } : {}),
+          ...(payment.linkPagamento ? { linkPagamento: payment.linkPagamento } : {}),
+          ...(payment.cobrancaExternalId ? { cobrancaExternalId: payment.cobrancaExternalId } : {}),
+          ...(payment.type === "SUBSCRIPTION" && sale.asaasSubscriptionId
+            ? { asaasSubscriptionId: sale.asaasSubscriptionId }
+            : {}),
         };
       })
       : [],

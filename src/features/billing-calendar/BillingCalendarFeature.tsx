@@ -164,7 +164,7 @@ const BillingCalendarFeature = () => {
     return { saleId, paymentId };
   };
 
-  const handleMarkPaid = () => {
+  const handleMarkPaid = (paidAt: string) => {
     const ids = resolvePaymentIds();
     if (!ids) {
       return;
@@ -178,7 +178,7 @@ const BillingCalendarFeature = () => {
     updateStatusMutation.mutate({
       ...ids,
       status: "PAID",
-      paymentDate: new Date().toISOString().slice(0, 10),
+      paidAt,
     });
   };
 
