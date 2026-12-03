@@ -347,6 +347,15 @@ export async function listGatewayFees(options?: ListGatewayFeesOptions): Promise
   return unwrapArray(payload);
 }
 
+/** App config. Missing route or a body without the flag is treated as "not set". */
+export async function getCommercialConfig(): Promise<unknown | null> {
+  try {
+    return await apiRequest<unknown>(CORE_API_URL, "/config");
+  } catch {
+    return null;
+  }
+}
+
 export async function updateGatewayFees(input: GatewayFees[]): Promise<void> {
   await apiRequest<void>(CORE_API_URL, "/payment-gateways/fees", {
     method: "PUT",

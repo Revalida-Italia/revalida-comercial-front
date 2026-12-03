@@ -31,6 +31,8 @@ export type SalePaymentDraft = {
   asaasSubscriptionId?: string;
   /** Status returned by the sale, before the form default. */
   loadedStatus?: string;
+  /** Gateway returned by the sale. A new row has none. */
+  loadedGateway?: string;
 };
 
 export type SaleItemDraft = {

@@ -23,6 +23,11 @@ import { formatCurrency } from "@/shared/utils/format";
 import { convertToBrl, formatRateDateLabel } from "@/shared/utils/exchange";
 import { Link2, Plus, Trash2 } from "lucide-react";
 import {
+  asaasNewSalesUnavailableMessage,
+  canAssignAsaasGateway,
+  gatewayChoicesForPayment,
+} from "../asaasNewSales";
+import {
   BILLING_TYPE_OPTIONS,
   MAX_INSTALLMENTS,
   PAYMENT_STATUS_OPTIONS,
@@ -37,6 +42,8 @@ type PaymentsStepProps = {
   gatewayFeesLoading: boolean;
   canGoNext: boolean;
   isEditMode?: boolean;
+  /** When false, Asaas can stay on a payment that already uses it, and cannot be chosen for a new one. */
+  asaasNewSalesEnabled?: boolean;
   exchangeRates?: ExchangeRates | null;
   ratesStale?: boolean;
   rateDate?: string | null;
@@ -64,6 +71,7 @@ const PaymentsStep = ({
   gatewayFeesLoading,
   canGoNext,
   isEditMode = false,
+  asaasNewSalesEnabled = false,
   exchangeRates = null,
   ratesStale = false,
   rateDate = null,
@@ -81,13 +89,20 @@ const PaymentsStep = ({
 }: PaymentsStepProps) => {
   const [asaasPrompt, setAsaasPrompt] = useState<AsaasPromptState>(null);
   const usesForeignCurrency = payments.some((payment) => payment.inputCurrency !== "BRL");
+  const asaasUnavailable = !asaasNewSalesEnabled
+    && payments.some((payment) => !canAssignAsaasGateway(payment, "ASAAS", asaasNewSalesEnabled));
 
   function applyGatewayChange(index: number, gateway: string, generatePaymentLink: boolean) {
     onSetPaymentGateway(index, gateway, generatePaymentLink);
   }
 
   function handleGatewayChange(index: number, value: string) {
-    const currentGateway = payments[index]?.gateway;
+    const current = payments[index];
+    const currentGateway = current?.gateway;
+
+    if (current && !canAssignAsaasGateway(current, value, asaasNewSalesEnabled)) {
+      return;
+    }
 
     if (!isEditMode && value === "ASAAS" && currentGateway !== "ASAAS") {
       setAsaasPrompt({ index, gateway: value });
@@ -116,6 +131,9 @@ const PaymentsStep = ({
               A venda é sempre salva em BRL; valores em USD/EUR são convertidos com a cotação do dia.
             </p>
             {usesForeignCurrency && ratesLoading && <p>Carregando cotação...</p>}
+            {asaasUnavailable && (
+              <p>{asaasNewSalesUnavailableMessage("pt")}</p>
+            )}
             {usesForeignCurrency && ratesError && (
               <p className="text-destructive">
                 Não foi possível carregar a cotação. Use BRL nos pagamentos afetados ou tente novamente.
@@ -172,7 +190,7 @@ const PaymentsStep = ({
                         <SelectValue placeholder={gatewayFeesLoading ? "Carregando..." : "Selecione"} />
                       </SelectTrigger>
                       <SelectContent>
-                        {gatewayFees.map((gatewayItem) => (
+                        {gatewayChoicesForPayment(gatewayFees, payment, asaasNewSalesEnabled).map((gatewayItem) => (
                           <SelectItem key={gatewayItem.gateway} value={gatewayItem.gateway}>
                             {gatewayItem.gateway}
                           </SelectItem>

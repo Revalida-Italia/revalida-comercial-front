@@ -98,6 +98,7 @@ export function mapSaleToForm(sale: SaleRecord): SaleFormState {
         const entry = paymentEntry(sale, payment);
         return {
           gateway: payment.gateway,
+          loadedGateway: payment.gateway,
           paymentType: payment.type,
           amount: entry.amount,
           inputCurrency: entry.inputCurrency,

@@ -27,6 +27,7 @@ import {
   MAX_INSTALLMENTS,
   STEP_LABELS,
 } from "./constants";
+import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
 import { buildUpdateSalePayments } from "./buildSaleUpdate";
 import { mapSaleToForm } from "./mapSaleToForm";
 import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/utils/payment";
@@ -45,6 +46,7 @@ function parseStep(value: string | null): number {
 }
 
 const EditSaleFeature = () => {
+  const asaasNewSalesEnabled = useAsaasNewSalesEnabled();
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -325,6 +327,10 @@ const EditSaleFeature = () => {
         return payment;
       }
 
+      if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) {
+        return payment;
+      }
+
       const gatewayChanged = payment.gateway !== gateway;
 
       return {
@@ -341,6 +347,7 @@ const EditSaleFeature = () => {
       if (i !== index) return payment;
       if (field === "gateway") {
         const gateway = String(value);
+        if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) return payment;
         return { ...payment, gateway, paymentType: "", generatePaymentLink: false };
       }
       if (field === "generatePaymentLink") {
@@ -386,6 +393,9 @@ const EditSaleFeature = () => {
 
       if (needsExchangeRates && !exchangeRatesQuery.data?.rates) {
         throw new Error("Cotação indisponível para converter o pagamento para BRL.");
+      }
+      if (payments.some((payment) => introducesNewAsaas(payment, asaasNewSalesEnabled))) {
+        throw new Error(asaasNewSalesUnavailableMessage());
       }
 
       const originalCurrency = (payments.find((p) => p.inputCurrency && p.inputCurrency !== "BRL")
@@ -491,6 +501,7 @@ const EditSaleFeature = () => {
               gatewayFeesLoading={gatewayFeesQuery.isLoading}
               canGoNext={canGoStep4}
               isEditMode
+              asaasNewSalesEnabled={asaasNewSalesEnabled}
               exchangeRates={exchangeRatesQuery.data?.rates}
               ratesStale={Boolean(exchangeRatesQuery.data?.stale)}
               rateDate={exchangeRatesQuery.data?.rateDate}
