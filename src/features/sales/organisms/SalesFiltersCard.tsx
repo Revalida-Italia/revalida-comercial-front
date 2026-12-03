@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Files, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,9 @@ const SalesFiltersCard = ({
   onStatusChange,
   onExchangeScopeChange,
   onClearFilters,
+  duplicateOnly = false,
+  onDuplicateOnlyChange,
+  duplicatesUnavailable = false,
   compact = false,
   showStatusFilter = false,
 }: SalesFiltersCardProps) => {
@@ -39,7 +42,28 @@ const SalesFiltersCard = ({
     Boolean(searchTerm)
     || gateway !== "all"
     || (showStatusFilter && status !== "all")
-    || exchangeScope !== "all";
+    || exchangeScope !== "all"
+    || duplicateOnly;
+
+  const duplicateFilter = onDuplicateOnlyChange ? (
+    <Button
+      type="button"
+      variant={duplicateOnly ? "secondary" : "outline"}
+      aria-pressed={duplicateOnly}
+      disabled={duplicatesUnavailable}
+      onClick={() => onDuplicateOnlyChange(!duplicateOnly)}
+      className={cn("h-10 shrink-0", compact && "border-border/80 shadow-sm")}
+    >
+      <Files className="mr-1.5 h-4 w-4" aria-hidden="true" />
+      {t("sales.filters.duplicateSubscription")}
+    </Button>
+  ) : null;
+
+  const duplicatesNotice = onDuplicateOnlyChange && duplicatesUnavailable ? (
+    <p className="text-sm text-muted-foreground" role="status">
+      {t("sales.filters.duplicatesUnavailable")}
+    </p>
+  ) : null;
 
   const exchangeSelect = onExchangeScopeChange ? (
     <Select value={exchangeScope} onValueChange={onExchangeScopeChange}>
@@ -82,6 +106,7 @@ const SalesFiltersCard = ({
 
   if (compact) {
     return (
+      <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 flex-[1_1_40%] rounded-md bg-muted-foreground/10 p-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -115,6 +140,7 @@ const SalesFiltersCard = ({
 
         {exchangeSelect ? <div className="rounded-md bg-muted-foreground/10 p-2">{exchangeSelect}</div> : null}
         {statusSelect ? <div className="rounded-md bg-muted-foreground/10 p-2">{statusSelect}</div> : null}
+        {duplicateFilter ? <div className="rounded-md bg-muted-foreground/10 p-2">{duplicateFilter}</div> : null}
 
         {hasActiveFilters && (
           <div className="rounded-md bg-muted-foreground/10 p-2">
@@ -124,6 +150,8 @@ const SalesFiltersCard = ({
             </Button>
           </div>
         )}
+      </div>
+      {duplicatesNotice}
       </div>
     );
   }
@@ -183,7 +211,10 @@ const SalesFiltersCard = ({
               {statusSelect}
             </div>
           ) : null}
+
+          {duplicateFilter ? <div className="flex items-end">{duplicateFilter}</div> : null}
         </div>
+        {duplicatesNotice}
       </CardContent>
     </Card>
   );

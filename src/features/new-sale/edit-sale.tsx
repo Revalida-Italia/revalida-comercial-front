@@ -27,7 +27,10 @@ import {
   EMPTY_PAYMENT,
   MAX_INSTALLMENTS,
 } from "./constants";
-import { brlAmountForSave, mapSaleToForm } from "./mapSaleToForm";
+import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
+import { buildUpdateSalePayments } from "./buildSaleUpdate";
+import { mapSaleToForm } from "./mapSaleToForm";
+import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/utils/payment";
 import type { SalePaymentDraft } from "./types";
 import ConfirmStep from "./organisms/ConfirmStep";
 import CustomersStep from "./organisms/CustomersStep";
@@ -42,12 +45,6 @@ import { CoursesStep } from "./courses/CoursesStep";
 import { LegacyProductsStep } from "./courses/LegacyProductsStep";
 import { continueState, draftFromItems, emptyDraft, isLegacySale, readCourseItems, toCourseSaleItems } from "./courses/model";
 
-type PaymentValueLike = {
-  amount: string | number;
-  paymentType: string;
-  totalInstallments?: string | number;
-};
-
 function parseStep(value: string | null): number {
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 4) return 1;
@@ -55,6 +52,7 @@ function parseStep(value: string | null): number {
 }
 
 const EditSaleFeature = () => {
+  const asaasNewSalesEnabled = useAsaasNewSalesEnabled();
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -226,13 +224,23 @@ const EditSaleFeature = () => {
     return feeRate ?? 0;
   }
 
-  function paymentGrossValue(payment: PaymentValueLike): number {
-    const amount = Number(payment.amount);
-    if (!amount) return 0;
-    if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
-      return amount * (Number(payment.totalInstallments || "1") || 1);
-    }
-    return amount;
+  function paymentGrossValue(payment: SalePaymentDraft): number {
+    return getPaymentGrossValue(
+      {
+        amount: payment.amount,
+        paymentType: payment.paymentType,
+        totalInstallments: payment.totalInstallments,
+        installmentNumber: payment.installmentNumber,
+        dueDate: payment.dueDate,
+      },
+      payments.map((item) => ({
+        amount: item.amount,
+        paymentType: item.paymentType,
+        totalInstallments: item.totalInstallments,
+        installmentNumber: item.installmentNumber,
+        dueDate: item.dueDate,
+      })),
+    );
   }
 
   function hasConfiguredBillingType(payment: SalePaymentDraft): payment is SalePaymentDraft & { billingType: BillingType } {
@@ -252,12 +260,14 @@ const EditSaleFeature = () => {
             : 0;
 
         return {
+          id: payment.id,
           gateway: payment.gateway,
           paymentType: payment.paymentType,
           amount: amountInBrl,
           totalInstallments: ["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)
             ? Number(payment.totalInstallments || "1")
             : undefined,
+          installmentNumber: payment.installmentNumber,
           dueDate: payment.dueDate,
           billingType: payment.billingType,
           ciclo: payment.paymentType === "SUBSCRIPTION"
@@ -270,7 +280,25 @@ const EditSaleFeature = () => {
   );
 
   const commissionBreakdown = useMemo(
-    () => buildCommissionBreakdown(configuredPayments, commissionRate),
+    () => buildCommissionBreakdown(
+      configuredPayments.map((payment) => (
+        Number(payment.installmentNumber) > 0 || isMonthlySubscriptionPayment(payment, configuredPayments)
+          ? {
+            gateway: payment.gateway,
+            paymentType: "ONE_TIME",
+            amount: payment.amount,
+            feeRate: payment.feeRate,
+          }
+          : {
+            gateway: payment.gateway,
+            paymentType: payment.paymentType,
+            amount: payment.amount,
+            feeRate: payment.feeRate,
+            totalInstallments: payment.totalInstallments,
+          }
+      )),
+      commissionRate,
+    ),
     [configuredPayments, commissionRate],
   );
 
@@ -317,6 +345,10 @@ const EditSaleFeature = () => {
         return payment;
       }
 
+      if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) {
+        return payment;
+      }
+
       const gatewayChanged = payment.gateway !== gateway;
 
       return {
@@ -333,6 +365,7 @@ const EditSaleFeature = () => {
       if (i !== index) return payment;
       if (field === "gateway") {
         const gateway = String(value);
+        if (!canAssignAsaasGateway(payment, gateway, asaasNewSalesEnabled)) return payment;
         return { ...payment, gateway, paymentType: "", generatePaymentLink: false };
       }
       if (field === "generatePaymentLink") {
@@ -380,6 +413,9 @@ const EditSaleFeature = () => {
       if (needsExchangeRates && !exchangeRatesQuery.data?.rates) {
         throw new Error("Cotação indisponível para converter o pagamento para BRL.");
       }
+      if (payments.some((payment) => introducesNewAsaas(payment, asaasNewSalesEnabled))) {
+        throw new Error(asaasNewSalesUnavailableMessage());
+      }
 
       const originalCurrency = (payments.find((p) => p.inputCurrency && p.inputCurrency !== "BRL")
         ?.inputCurrency ?? "USD") as "USD" | "EUR";
@@ -402,29 +438,14 @@ const EditSaleFeature = () => {
           postalExpensesIncluded: courseDraft.services.postal,
           decreeIncluded: courseDraft.services.decree,
         } : {}),
-        payments: payments
-          .filter((payment) => Number(payment.amount) > 0 && payment.gateway && payment.paymentType)
-          .map((payment) => {
-            const rawAmount = Number(payment.amount);
-            const inputCurrency = payment.inputCurrency || "BRL";
-            const amountInBrl = brlAmountForSave(payment, exchangeRatesQuery.data?.rates);
-
-            return {
-              type: payment.paymentType,
-              gateway: payment.gateway,
-              amount: amountInBrl,
-              ...(needsExchangeRates && inputCurrency === originalCurrency ? { originalAmount: rawAmount } : {}),
-              dueDate: payment.dueDate || undefined,
-              paymentDate: payment.paymentDate || undefined,
-              status: payment.status || undefined,
-              ...(payment.notes?.trim() ? { notes: payment.notes.trim() } : {}),
-              ...(payment.billingType ? { billingType: payment.billingType as BillingType } : {}),
-              ...(payment.paymentType === "SUBSCRIPTION" ? { ciclo: payment.ciclo } : {}),
-              ...(["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)
-                ? { totalInstallments: Number(payment.totalInstallments || "1") }
-                : {}),
-            };
-          }),
+        ...(saleQuery.data?.asaasSubscriptionId
+          ? { asaasSubscriptionId: saleQuery.data.asaasSubscriptionId }
+          : {}),
+        payments: buildUpdateSalePayments(payments, {
+          rates: exchangeRatesQuery.data?.rates,
+          saveExchange: needsExchangeRates,
+          ...(needsExchangeRates ? { originalCurrency } : {}),
+        }),
       });
     },
     onSuccess: async () => {
@@ -519,6 +540,7 @@ const EditSaleFeature = () => {
               gatewayFeesLoading={gatewayFeesQuery.isLoading}
               canGoNext={canGoStep4}
               isEditMode
+              asaasNewSalesEnabled={asaasNewSalesEnabled}
               exchangeRates={exchangeRatesQuery.data?.rates}
               ratesStale={Boolean(exchangeRatesQuery.data?.stale)}
               rateDate={exchangeRatesQuery.data?.rateDate}

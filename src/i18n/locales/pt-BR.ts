@@ -69,11 +69,18 @@ export const ptBR = {
       subscriptionSettled: "Assinatura quitada",
       subscriptionCancelled: "Assinatura cancelada",
       paymentsCount: "{count} pagos · {pending} pendentes",
+      duplicateSubscription: "Conferir assinatura",
       unknownClient: "Cliente não informado",
       clientFallback: "Cliente",
       unknownProduct: "Produto não informado",
       sellerUnknown: "Vendedor não informado",
       noEmail: "sem email",
+    },
+    markPaid: {
+      action: "Marcar como pago",
+      title: "Marcar como pago",
+      date: "Data do pagamento",
+      confirm: "Confirmar",
     },
     actions: {
       paymentLink: "Link de pagamento",
@@ -129,6 +136,8 @@ export const ptBR = {
     },
     filters: {
       allMethods: "Todas as formas de pagamento",
+      duplicateSubscription: "Assinatura duplicada",
+      duplicatesUnavailable: "Não foi possível consultar o Asaas",
     },
     paymentLink: {
       title: "Criar link de pagamento",

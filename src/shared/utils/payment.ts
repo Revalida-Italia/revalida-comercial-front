@@ -115,6 +115,11 @@ export function getPaymentGrossValue(
     return amount;
   }
 
+  const installmentNumber = Number(payment.installmentNumber);
+  if (payment.paymentType === "INSTALLMENT" && Number.isFinite(installmentNumber) && installmentNumber > 0) {
+    return amount;
+  }
+
   if (payment.paymentType === "INSTALLMENT" || payment.paymentType === "SUBSCRIPTION") {
     return amount * (Number(payment.totalInstallments || "1") || 1);
   }

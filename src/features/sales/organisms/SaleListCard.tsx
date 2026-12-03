@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { hasRole, getProfile } from "@/lib/session";
 import { isSaleOwner } from "@/features/contracts/access";
 import { canMutateSales } from "@/services/usersApi";
-import { Archive, Eye, Link as LinkIcon } from "lucide-react";
+import { Archive, Eye, Files, Link as LinkIcon } from "lucide-react";
 import {
   getInstallmentPaymentsProgress,
   getSaleCommissionValue,
@@ -37,6 +37,7 @@ import ViewPaymentLinkDialog from "./ViewPaymentLinkDialog";
 
 type SaleListCardProps = {
   sale: SaleRecord;
+  duplicateSubscription?: boolean;
 };
 
 function IconTip({ tip, children }: { tip: string; children: ReactElement }) {
@@ -149,7 +150,7 @@ function paymentCell(sale: SaleRecord) {
   };
 }
 
-const SaleListCard = ({ sale }: SaleListCardProps) => {
+const SaleListCard = ({ sale, duplicateSubscription = false }: SaleListCardProps) => {
   const profile = getProfile();
   const isAdmin = hasRole("ADMIN");
   const canMutate = canMutateSales(profile?.role);
@@ -210,6 +211,12 @@ const SaleListCard = ({ sale }: SaleListCardProps) => {
             </h2>
             {names.length > 1 ? (
               <span className="shrink-0 text-[13px] font-semibold leading-snug text-muted-foreground">+{names.length - 1}</span>
+            ) : null}
+            {duplicateSubscription ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
+                <Files className="h-3 w-3" aria-hidden="true" />
+                {t("sales.card.duplicateSubscription")}
+              </span>
             ) : null}
           </div>
           <p title={productName} className="truncate text-[13px] text-muted-foreground">{productName}</p>

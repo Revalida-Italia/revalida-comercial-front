@@ -99,7 +99,7 @@ const SaleDetails = () => {
     },
   });
 
-  const handleMarkPaymentPaid = (paymentId: string) => {
+  const handleMarkPaymentPaid = (paymentId: string, paidAt: string) => {
     if (!id) {
       return;
     }
@@ -115,7 +115,7 @@ const SaleDetails = () => {
       saleId: id,
       paymentId,
       status: "PAID",
-      paymentDate: new Date().toISOString().slice(0, 10),
+      paidAt,
     });
   };
 

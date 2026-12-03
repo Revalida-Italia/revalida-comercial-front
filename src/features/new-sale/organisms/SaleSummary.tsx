@@ -27,6 +27,7 @@ import EditableSection from "@/features/sales/organisms/EditableSection";
 import CommissionPayControl from "@/features/sales/organisms/CommissionPayControl";
 import { billingStatusLabel, normalizeBillingStatus } from "@/features/billing-calendar/utils";
 import StripeMark from "@/components/icons/StripeMark";
+import MarkPaymentPaidButton from "@/features/sales/organisms/MarkPaymentPaidButton";
 import { Badge } from "@/components/ui/badge";
 import { formatInstallmentLabel, getPaymentGrossValue } from "@/shared/utils/payment";
 import { formatPaymentChargeLabel } from "@/features/sales/utils/chargeLabel";
@@ -57,7 +58,7 @@ type SaleSummaryProps = {
   saleId?: string;
   canManagePaymentStatus?: boolean;
   updatingPaymentId?: string | null;
-  onMarkPaymentPaid?: (paymentId: string) => void;
+  onMarkPaymentPaid?: (paymentId: string, paidAt: string) => void;
   onMarkPaymentPending?: (paymentId: string) => void;
   onOpenStripeCheckout?: (paymentId: string) => void;
   canPayCommission?: boolean;
@@ -391,21 +392,12 @@ const SaleSummary = ({
                             {payment.linkPagamento ? "Link Stripe" : "Gerar link Stripe"}
                           </Button>
                         )}
-                        {canManageThisPayment && !isPaid && (
-                          <Button
-                            type="button"
-                            size="sm"
+                        {canManageThisPayment && !isPaid && onMarkPaymentPaid && (
+                          <MarkPaymentPaidButton
                             className="h-7 gap-1 px-2 text-[11px]"
-                            disabled={isUpdating}
-                            onClick={() => onMarkPaymentPaid?.(payment.id!)}
-                          >
-                            {isUpdating ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <CircleCheck className="h-3.5 w-3.5" />
-                            )}
-                            Marcar como pago
-                          </Button>
+                            pending={isUpdating}
+                            onConfirm={(paidAt) => onMarkPaymentPaid(payment.id!, paidAt)}
+                          />
                         )}
                         {canManageThisPayment && isPaid && (
                           <Button

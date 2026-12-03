@@ -13,7 +13,8 @@ export type UpdateSalePaymentStatusInput = {
   saleId: string;
   paymentId: string;
   status: SalePaymentStatusUpdate;
-  paymentDate?: string;
+  /** ISO date (YYYY-MM-DD) chosen when marking the payment as paid. */
+  paidAt?: string;
 };
 
 export type UpdatedSalePayment = {
@@ -131,12 +132,12 @@ export async function getMonthlyBilling(input: GetMonthlyBillingInput): Promise<
 export async function updateSalePaymentStatus(
   input: UpdateSalePaymentStatusInput,
 ): Promise<UpdatedSalePayment> {
-  const body: { status: SalePaymentStatusUpdate; paymentDate?: string } = {
+  const body: { status: SalePaymentStatusUpdate; paidAt?: string } = {
     status: input.status,
   };
 
-  if (input.status === "PAID" && input.paymentDate) {
-    body.paymentDate = input.paymentDate;
+  if (input.status === "PAID" && input.paidAt) {
+    body.paidAt = input.paidAt;
   }
 
   const payload = await apiRequest<PaymentStatusResponseWrapper | { payment?: UpdatedSalePayment } | UpdatedSalePayment>(
