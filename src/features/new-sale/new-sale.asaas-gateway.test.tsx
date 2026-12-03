@@ -20,13 +20,13 @@ vi.mock("@/services/commercialApi", async () => {
     createAsaasPaymentLinkForSale: vi.fn(),
   };
 });
-vi.mock("@/services/productsApi", async () => {
-  const actual = await vi.importActual<typeof import("@/services/productsApi")>("@/services/productsApi");
-  return { ...actual, listProducts: vi.fn() };
-});
+vi.mock("@/features/new-sale/courses/catalogApi", () => ({
+  listCourseCatalog: vi.fn(),
+  catalogUsesMock: () => false,
+}));
 
 const { listGatewayFees, getCommercialConfig } = await import("@/services/commercialApi");
-const { listProducts } = await import("@/services/productsApi");
+const { listCourseCatalog } = await import("@/features/new-sale/courses/catalogApi");
 
 function renderWizard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -41,16 +41,20 @@ function renderWizard() {
   );
 }
 
+function clickNext() {
+  const buttons = screen.getAllByRole("button", { name: "Próximo" }).filter((button) => !button.hasAttribute("disabled"));
+  fireEvent.click(buttons[0]);
+}
+
 async function openPayments() {
   fireEvent.change(screen.getByPlaceholderText("Nome completo"), { target: { value: "Maria Souza" } });
-  fireEvent.change(screen.getByPlaceholderText("5534999999999"), { target: { value: "11988880000" } });
+  fireEvent.change(screen.getByPlaceholderText("+55 (34) 99999-9999"), { target: { value: "11988880000" } });
   fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
-  const product = screen.getAllByRole("combobox")[0];
-  fireEvent.pointerDown(product, { pointerId: 1, button: 0, pointerType: "mouse" });
-  fireEvent.click(product);
-  fireEvent.click(await screen.findByRole("option", { name: "Curso Start" }));
-  fireEvent.change(screen.getByLabelText("Selecionar data"), { target: { value: "2026-10-15" } });
-  fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Documentação/ }));
+  const end = screen.getByLabelText("Fim");
+  fireEvent.change(end, { target: { value: "20/08/2030" } });
+  fireEvent.blur(end);
+  clickNext();
   await screen.findByRole("heading", { name: "Pagamentos" });
 }
 
@@ -70,7 +74,10 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
-  vi.mocked(listProducts).mockResolvedValue([{ id: "prod-1", name: "Curso Start" }]);
+  vi.mocked(listCourseCatalog).mockResolvedValue({
+    modules: [{ id: "mod-1", name: "Documentação", thumbnailUrl: null, courseIds: ["course-start"], visibleInCommercial: true }],
+    courses: [{ id: "course-start", name: "Curso Start", thumbnailUrl: null }],
+  });
   vi.mocked(listGatewayFees).mockResolvedValue([
     { gateway: "WISE", paymentOptions: [{ paymentType: "FULL_PAYMENT", feeRate: 0 }] },
     { gateway: "ASAAS", paymentOptions: [{ paymentType: "SUBSCRIPTION", feeRate: 17 }] },
