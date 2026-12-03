@@ -6,6 +6,7 @@ import {
   buildSchoolPayload,
   buildSchoolSummaryRows,
   schoolIncludedLabels,
+  schoolSectionNumbers,
   createInitialRevalidaState,
   DEFAULT_CONTRACT_CITY,
   displayPhone,
@@ -136,7 +137,7 @@ describe("validateRevalidaForm", () => {
     const issues = validateRevalidaForm(s, catalog, { phases: [] });
     expect(issues.map((i) => i.summary)).toEqual([
       "Escolha pelo menos um produto ou serviço.",
-      "Falta: fim da vigência",
+      "Falta: fim do acesso",
       "Cadastre o pagamento da venda para gerar o contrato.",
       "Falta: cidade da assinatura",
     ]);
@@ -306,12 +307,12 @@ describe("buildRevalidaSummary", () => {
     const summary = buildRevalidaSummary(s, catalog);
     expect(summary.contractors).toBe("1 contratante");
     expect(summary.included).toEqual([
-      "Decreto",
       "Curso Start · 15/10/2026",
       "Preparação para as provas de revalidação · 15/10/2027",
       "Italiano Médico · 15/10/2027",
       "Italiano Quattromani · 15/10/2026",
       "Apostila de Haia",
+      "Decreto",
     ]);
     expect(summary.notIncluded).toEqual(["Tradução juramentada", "Despesas postais"]);
     expect(summary.term).toBe("15/10/2028");
@@ -409,13 +410,16 @@ describe("Escola", () => {
     expect(buildSchoolPayload(school({ notes: "Sala 2" })).includeNotesInContract).toBe(false);
   });
 
-  it("lists what is included in the school contract", () => {
-    expect(schoolIncludedLabels()).toEqual([
-      "Curso Start",
-      "Italiano Quattromani",
-      "Preparação para as provas de revalidação",
-      "Italiano Médico",
-    ]);
+  it("includes nothing from the Revalida catalog in the school contract", () => {
+    expect(schoolIncludedLabels()).toEqual([]);
+    expect(schoolSectionNumbers()).toEqual({
+      students: 1,
+      includedSection: null,
+      course: 2,
+      payment: 3,
+      signatures: 4,
+      notes: 5,
+    });
   });
 
   it("summarizes students and course", () => {

@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import type { SchoolContractPayload, SchoolStudent } from "@/services/contractsApi";
 import { DateField } from "@/features/contracts/DateField";
 import { formatCpf } from "@/features/contracts/cpf";
-import { formatPhone, newStudent, schoolIncludedLabels } from "@/features/contracts/contractFormModel";
+import { formatPhone, newStudent, schoolIncludedLabels, schoolSectionNumbers } from "@/features/contracts/contractFormModel";
 import { Field, SectionHeading, errorId, type FormControl } from "@/features/contracts/contractFormParts";
 
 type Props = {
@@ -115,8 +115,8 @@ function StudentFields({
           )}
         </div>
       )}
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-        {field("fullName", t("contract.student.fullName"), { className: "sm:col-span-2" })}
+      <div className="contract-fields grid min-w-0">
+        {field("fullName", t("contract.student.fullName"), { className: "contract-span" })}
         {field("nationality", t("contract.student.nationality"))}
         {field("cpf", t("contract.student.cpf"), {
           inputMode: "numeric",
@@ -140,11 +140,13 @@ export default function SchoolFormFields({ payload, update, form }: Props) {
   const setCourse = (change: Partial<SchoolContractPayload["course"]>) =>
     update((p) => ({ ...p, course: { ...p.course, ...change } }));
   const now = new Date().getFullYear();
+  const sections = schoolSectionNumbers();
+  const included = schoolIncludedLabels();
 
   return (
     <>
       <section aria-labelledby="contract-student-title">
-        <SectionHeading number={1} title={t("contract.sections.students")} id="contract-student-title" />
+        <SectionHeading number={sections.students} title={t("contract.sections.students")} id="contract-student-title" />
         <div className="divide-y divide-border/60">
           {payload.students.map((student, index) => (
             <StudentFields
@@ -170,20 +172,22 @@ export default function SchoolFormFields({ payload, update, form }: Props) {
         </Button>
       </section>
 
-      <section aria-labelledby="contract-school-included-title">
-        <SectionHeading number={2} title={t("contract.sections.included")} id="contract-school-included-title" />
-        <ul className="divide-y divide-border/60 border-y border-border/60">
-          {schoolIncludedLabels().map((item) => (
-            <li key={item} className="py-3.5 text-[15px] font-semibold">
-              {item}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {sections.includedSection != null && (
+        <section aria-labelledby="contract-school-included-title">
+          <SectionHeading number={sections.includedSection} title={t("contract.sections.included")} id="contract-school-included-title" />
+          <ul className="divide-y divide-border/60 border-y border-border/60">
+            {included.map((item) => (
+              <li key={item} className="py-3.5 text-[15px] font-semibold">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="contract-course-title">
-        <SectionHeading number={3} title={t("contract.sections.course")} id="contract-course-title" />
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+        <SectionHeading number={sections.course} title={t("contract.sections.course")} id="contract-course-title" />
+        <div className="contract-fields grid min-w-0">
           {text(
             "contract-school-durationMonths",
             t("contract.course.months"),
@@ -206,7 +210,7 @@ export function SchoolSignaturesSection({ number, payload, update, form }: Props
   return (
     <section aria-labelledby="contract-signatures-title">
       <SectionHeading number={number} title={t("contract.sections.signatures")} id="contract-signatures-title" />
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+      <div className="contract-fields grid min-w-0">
         {text("contract-reference-city", t("contract.signatures.city"), payload.referenceCity, (referenceCity) =>
           update((p) => ({ ...p, referenceCity })),
         )}
