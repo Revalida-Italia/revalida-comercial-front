@@ -1,29 +1,23 @@
-import type { AsaasDuplicateSubscription } from "@/services/commercialApi";
+import type { AsaasDuplicateCustomer } from "@/services/commercialApi";
 
-type SaleSubscriptionRef = {
-  id: string;
-  asaasSubscriptionId?: string | null;
-};
+const ASAAS_DUPLICATES_UNAVAILABLE = new Set([
+  "ASAAS_NOT_CONFIGURED",
+  "ASAAS_PRODUCTION_FORBIDDEN",
+]);
 
-export function duplicateSaleIds(
-  sales: SaleSubscriptionRef[],
-  duplicates: AsaasDuplicateSubscription[],
-): Set<string> {
-  const saleIds = new Set(duplicates.map((item) => item.saleId).filter(Boolean));
-  const subscriptionIds = new Set<string>();
-  for (const item of duplicates) {
-    for (const id of item.subscriptionIds) {
-      if (id) subscriptionIds.add(id);
-    }
-    if (item.linkedSubscriptionId) subscriptionIds.add(item.linkedSubscriptionId);
-  }
+/** Sale ids whose customer has more than one active subscription. Matched by sale id only. */
+export function duplicateSaleIds(customers: AsaasDuplicateCustomer[]): Set<string> {
+  return new Set(
+    customers
+      .filter((item) => item.duplicate && item.saleId)
+      .map((item) => item.saleId),
+  );
+}
 
-  const matched = new Set<string>();
-  for (const sale of sales) {
-    const subscriptionId = sale.asaasSubscriptionId?.trim() ?? "";
-    if (saleIds.has(sale.id) || (subscriptionId && subscriptionIds.has(subscriptionId))) {
-      matched.add(sale.id);
-    }
-  }
-  return matched;
+export function asaasDuplicatesUnavailable(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const record = error as { status?: number; code?: string; message?: string };
+  if (record.status !== 503) return false;
+  const code = record.code || record.message || "";
+  return ASAAS_DUPLICATES_UNAVAILABLE.has(code);
 }

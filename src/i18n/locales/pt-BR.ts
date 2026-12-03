@@ -127,6 +127,7 @@ export const ptBR = {
     filters: {
       allMethods: "Todas as formas de pagamento",
       duplicateSubscription: "Assinatura duplicada",
+      duplicatesUnavailable: "Não foi possível consultar o Asaas",
     },
     paymentLink: {
       title: "Criar link de pagamento",

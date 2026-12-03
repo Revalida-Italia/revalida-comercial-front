@@ -36,9 +36,12 @@ const Dashboard = () => {
     }),
   });
 
+  const canReviewAsaasDuplicates = canSeeGlobalSalesExtras;
   const duplicatesQuery = useQuery({
     queryKey: ["sales", "asaas-duplicates"],
     queryFn: listAsaasDuplicates,
+    enabled: canReviewAsaasDuplicates,
+    retry: false,
   });
 
   const handleClearFilters = () => {
@@ -50,11 +53,14 @@ const Dashboard = () => {
   };
 
   const sales = useMemo(() => salesQuery.data?.sales ?? [], [salesQuery.data?.sales]);
+  const duplicatesUnavailable = canReviewAsaasDuplicates && duplicatesQuery.isError;
   const duplicateIds = useMemo(
-    () => duplicateSaleIds(sales, duplicatesQuery.data ?? []),
-    [sales, duplicatesQuery.data],
+    () => duplicateSaleIds(duplicatesQuery.data ?? []),
+    [duplicatesQuery.data],
   );
-  const visibleSales = duplicateOnly ? sales.filter((sale) => duplicateIds.has(sale.id)) : sales;
+  const visibleSales = duplicateOnly && !duplicatesUnavailable
+    ? sales.filter((sale) => duplicateIds.has(sale.id))
+    : sales;
   const filtersActive = Boolean(
     searchTerm.trim()
     || debouncedSearchTerm.trim()
@@ -118,7 +124,8 @@ const Dashboard = () => {
           onExchangeScopeChange={(value) => setExchangeScope(value as ExchangeScope)}
           onClearFilters={handleClearFilters}
           duplicateOnly={duplicateOnly}
-          onDuplicateOnlyChange={setDuplicateOnly}
+          onDuplicateOnlyChange={canReviewAsaasDuplicates ? setDuplicateOnly : undefined}
+          duplicatesUnavailable={duplicatesUnavailable}
           compact
           showStatusFilter={canSeeGlobalSalesExtras}
         />

@@ -33,9 +33,12 @@ const SalesList = () => {
     }),
   });
 
+  const canReviewAsaasDuplicates = canSeeGlobalSalesExtras;
   const duplicatesQuery = useQuery({
     queryKey: ["sales", "asaas-duplicates"],
     queryFn: listAsaasDuplicates,
+    enabled: canReviewAsaasDuplicates,
+    retry: false,
   });
 
   const handleClearFilters = () => {
@@ -46,11 +49,14 @@ const SalesList = () => {
   };
 
   const sales = useMemo(() => salesQuery.data?.sales ?? [], [salesQuery.data?.sales]);
+  const duplicatesUnavailable = canReviewAsaasDuplicates && duplicatesQuery.isError;
   const duplicateIds = useMemo(
-    () => duplicateSaleIds(sales, duplicatesQuery.data ?? []),
-    [sales, duplicatesQuery.data],
+    () => duplicateSaleIds(duplicatesQuery.data ?? []),
+    [duplicatesQuery.data],
   );
-  const visibleSales = duplicateOnly ? sales.filter((sale) => duplicateIds.has(sale.id)) : sales;
+  const visibleSales = duplicateOnly && !duplicatesUnavailable
+    ? sales.filter((sale) => duplicateIds.has(sale.id))
+    : sales;
   const summary = salesQuery.data?.summary ?? {
     totalSales: 0,
     totalAmount: 0,
@@ -96,7 +102,8 @@ const SalesList = () => {
         onStatusChange={setStatus}
         onClearFilters={handleClearFilters}
         duplicateOnly={duplicateOnly}
-        onDuplicateOnlyChange={setDuplicateOnly}
+        onDuplicateOnlyChange={canReviewAsaasDuplicates ? setDuplicateOnly : undefined}
+        duplicatesUnavailable={duplicatesUnavailable}
         showStatusFilter={canSeeGlobalSalesExtras}
       />
 

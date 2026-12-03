@@ -24,8 +24,8 @@ vi.mock("@/services/commercialApi", async () => {
 
 const { listSales, listAsaasDuplicates, listGatewayFees } = await import("@/services/commercialApi");
 
-function seller(): UserProfile {
-  return { sub: "user_1", email: "seller@example.com", role: "SELLER", roles: ["SELLER"] };
+function admin(): UserProfile {
+  return { sub: "user_1", email: "admin@example.com", role: "ADMIN", roles: ["ADMIN"] };
 }
 
 function sale(id: string, productName: string, subscriptionId?: string): SaleRecord {
@@ -74,7 +74,7 @@ function renderDashboard() {
 describe("dashboard duplicate subscription filter", () => {
   beforeEach(() => {
     setSession({ accessToken: "token" });
-    setProfile(seller());
+    setProfile(admin());
     vi.mocked(listGatewayFees).mockResolvedValue([]);
     vi.mocked(listSales).mockResolvedValue({
       sales: [sale("sale_ana", "Curso Ana", "sub_a"), sale("sale_bruno", "Curso Bruno")],
@@ -84,11 +84,15 @@ describe("dashboard duplicate subscription filter", () => {
       customerId: "cus_ana",
       studentName: "Ana Carolina",
       saleId: "sale_ana",
-      subscriptionIds: ["sub_a", "sub_b"],
-      linkedSubscriptionId: "sub_a",
-      value: 2000,
-      nextDueDate: "2026-12-10",
-      hasPaidCharge: true,
+      saleSubscriptionId: "pay_cobranca",
+      duplicate: true,
+      subscriptions: [{
+        id: "sub_a",
+        pointedBySale: false,
+        value: 2000,
+        nextDueDate: "2026-12-10",
+        hasPaidCharge: true,
+      }],
     }]);
   });
 

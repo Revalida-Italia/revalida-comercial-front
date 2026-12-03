@@ -1,29 +1,39 @@
 import { describe, expect, it } from "vitest";
-import type { AsaasDuplicateSubscription } from "@/services/commercialApi";
-import { duplicateSaleIds } from "./asaasDuplicates";
+import type { AsaasDuplicateCustomer } from "@/services/commercialApi";
+import { asaasDuplicatesUnavailable, duplicateSaleIds } from "./asaasDuplicates";
 
-const duplicate: AsaasDuplicateSubscription = {
-  customerId: "cus_ana",
-  studentName: "Ana Carolina",
-  saleId: "sale_ana",
-  subscriptionIds: ["sub_a", "sub_b"],
-  linkedSubscriptionId: "sub_a",
-  value: 2000,
-  nextDueDate: "2026-12-10",
-  hasPaidCharge: true,
-};
+function customer(saleId: string, duplicate: boolean): AsaasDuplicateCustomer {
+  return {
+    customerId: "cus_ana",
+    studentName: "Ana Carolina",
+    saleId,
+    saleSubscriptionId: "pay_cobranca",
+    duplicate,
+    subscriptions: [{
+      id: "sub_a",
+      pointedBySale: false,
+      value: 2000,
+      nextDueDate: "2026-12-10",
+      hasPaidCharge: true,
+    }],
+  };
+}
 
 describe("duplicateSaleIds", () => {
-  it("marks the listed sale and any sale on the same subscriptions", () => {
-    const ids = duplicateSaleIds(
-      [
-        { id: "sale_ana", asaasSubscriptionId: "sub_a" },
-        { id: "sale_other", asaasSubscriptionId: "sub_b" },
-        { id: "sale_ok", asaasSubscriptionId: "sub_ok" },
-      ],
-      [duplicate],
-    );
+  it("keeps only sales marked duplicate, by sale id", () => {
+    const ids = duplicateSaleIds([
+      customer("sale_ana", true),
+      customer("sale_ok", false),
+    ]);
 
-    expect([...ids].sort()).toEqual(["sale_ana", "sale_other"]);
+    expect([...ids]).toEqual(["sale_ana"]);
+  });
+});
+
+describe("asaasDuplicatesUnavailable", () => {
+  it("recognizes the two Asaas setup failures", () => {
+    expect(asaasDuplicatesUnavailable({ status: 503, code: "ASAAS_NOT_CONFIGURED" })).toBe(true);
+    expect(asaasDuplicatesUnavailable({ status: 503, message: "ASAAS_PRODUCTION_FORBIDDEN" })).toBe(true);
+    expect(asaasDuplicatesUnavailable({ status: 500, code: "ASAAS_NOT_CONFIGURED" })).toBe(false);
   });
 });
