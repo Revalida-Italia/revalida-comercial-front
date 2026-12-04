@@ -214,6 +214,22 @@ beforeEach(() => {
 });
 
 describe("Gerar contrato page", () => {
+  it("mostra o checkout Appmax salvo e permite gerar um link pendente sem sair do contrato", async () => {
+    const url = "https://checkout.example/pl/42";
+    vi.mocked(getSaleById).mockResolvedValue({
+      id: "s1", currency: "BRL", status: "PENDING", payments: [
+        { id: "pix", gateway: "APPMAX", type: "FULL_PAYMENT", amount: 100, status: "PENDING", linkPagamento: url },
+        { id: "card", gateway: "APPMAX", type: "INSTALLMENT", amount: 50, totalInstallments: 12, status: "PENDING" },
+        { id: "other", gateway: "WISE", status: "PENDING" },
+      ],
+    } as never);
+    await ready();
+    expect(screen.getByRole("heading", { name: /Parcelamento em até 12x.*600,00/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: url })).toHaveAttribute("href", url);
+    expect(screen.getByRole("button", { name: "Copiar link Appmax" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Gerar link Appmax" })).toBeVisible();
+  });
+
   it("shows the title, the client and the six sections", async () => {
     await ready();
     expect(screen.getByRole("heading", { name: "Gerar contrato", level: 1 })).toBeInTheDocument();

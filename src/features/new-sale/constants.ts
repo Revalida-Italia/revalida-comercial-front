@@ -3,6 +3,16 @@ import type { SalePaymentDraft } from "./types";
 
 export const STEP_LABELS = ["Clientes", "Produto", "Pagamentos", "Resumo"];
 export const MAX_INSTALLMENTS = 120;
+export const APPMAX_MAX_INSTALLMENTS = 12;
+export const APPMAX_INSTALLMENT_TERMS = `Links Appmax permitem parcelamento em até ${APPMAX_MAX_INSTALLMENTS}x sem juros.`;
+
+export function installmentLimit(gateway: string) {
+  return gateway === "APPMAX" ? APPMAX_MAX_INSTALLMENTS : MAX_INSTALLMENTS;
+}
+
+export function supportsPaymentType(gateway: string, type: string) {
+  return gateway !== "APPMAX" || type === "FULL_PAYMENT" || type === "INSTALLMENT";
+}
 
 export const PAYMENT_TYPE_LABELS: Record<string, string> = {
   ENTRY: "Entrada",
@@ -10,6 +20,10 @@ export const PAYMENT_TYPE_LABELS: Record<string, string> = {
   SUBSCRIPTION: "Assinatura",
   FULL_PAYMENT: "À vista",
 };
+
+export function paymentTypeLabel(gateway: string, type: string) {
+  return gateway === "APPMAX" && type === "FULL_PAYMENT" ? "Pix" : PAYMENT_TYPE_LABELS[type] ?? type;
+}
 
 export const BILLING_TYPE_OPTIONS = [
   { value: "PIX", label: "PIX" },

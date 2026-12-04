@@ -29,9 +29,11 @@ import {
 } from "../asaasNewSales";
 import {
   BILLING_TYPE_OPTIONS,
-  MAX_INSTALLMENTS,
+  APPMAX_INSTALLMENT_TERMS,
+  installmentLimit,
   PAYMENT_STATUS_OPTIONS,
-  PAYMENT_TYPE_LABELS,
+  paymentTypeLabel,
+  supportsPaymentType,
   SUBSCRIPTION_CYCLE_OPTIONS,
 } from "../constants";
 import type { SalePaymentDraft } from "../types";
@@ -88,7 +90,11 @@ const PaymentsStep = ({
   paymentGrossValue,
 }: PaymentsStepProps) => {
   const gatewayFees = feeGroups
-    .map((group) => ({ ...group, paymentOptions: group.paymentOptions.filter((option) => option.isActive !== false) }))
+    .map((group) => ({
+      ...group,
+      paymentOptions: group.paymentOptions.filter((option) =>
+        option.isActive !== false && supportsPaymentType(group.gateway, option.paymentType)),
+    }))
     .filter((group) => group.paymentOptions.length > 0);
   const [asaasPrompt, setAsaasPrompt] = useState<AsaasPromptState>(null);
   const usesForeignCurrency = payments.some((payment) => payment.inputCurrency !== "BRL");
@@ -165,6 +171,7 @@ const PaymentsStep = ({
             const grossValue = paymentGrossValue(payment);
             const paymentValue = isEditMode && (isSubscription || isIssuedCharge) ? amount : grossValue;
             const isAsaas = payment.gateway === "ASAAS";
+            const isAppmaxInstallment = payment.gateway === "APPMAX" && payment.paymentType === "INSTALLMENT";
             const brlEquivalent = inputCurrency === "BRL" || !exchangeRates
               ? null
               : convertToBrl(paymentValue, inputCurrency, exchangeRates);
@@ -215,7 +222,7 @@ const PaymentsStep = ({
                       <SelectContent>
                         {(gatewayConfig?.paymentOptions ?? []).map((option) => (
                           <SelectItem key={option.paymentType} value={option.paymentType}>
-                            {PAYMENT_TYPE_LABELS[option.paymentType] ?? option.paymentType} - taxa {option.feeRate}%
+                            {paymentTypeLabel(payment.gateway, option.paymentType)} - taxa {option.feeRate}%
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -251,8 +258,8 @@ const PaymentsStep = ({
                 <div className="grid gap-3 md:grid-cols-2">
                   {payment.gateway === "APPMAX" ? (
                     <p className="text-sm text-muted-foreground md:col-span-2">
-                      Após salvar a venda, gere o link nos detalhes do pagamento. O cliente escolhe Pix ou
-                      crédito no checkout Appmax. No crédito, pode parcelar em até 12x, com juros por conta dele a partir de 2x.
+                      A forma selecionada define o meio de pagamento no checkout Appmax.
+                      {isAppmaxInstallment && ` ${APPMAX_INSTALLMENT_TERMS}`}
                     </p>
                   ) : (
                   <div className="space-y-1.5">
@@ -322,11 +329,12 @@ const PaymentsStep = ({
 
                   {isSplitOrSubscription && (
                     <div className="space-y-1.5">
-                      <Label>{isSubscription ? "Meses *" : "Parcelas *"}</Label>
+                      <Label htmlFor={`installments-${index}`}>{isAppmaxInstallment ? "Máximo de parcelas *" : isSubscription ? "Meses *" : "Parcelas *"}</Label>
                       <Input
+                        id={`installments-${index}`}
                         type="number"
                         min="1"
-                        max={MAX_INSTALLMENTS}
+                        max={installmentLimit(payment.gateway)}
                         step="1"
                         inputMode="numeric"
                         value={payment.totalInstallments}
@@ -406,7 +414,7 @@ const PaymentsStep = ({
                       </p>
                       {["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType) && (
                         <p>
-                          {payment.paymentType === "SUBSCRIPTION" ? "Meses" : "Parcelas"}: <strong>{installments}</strong>
+                          {isAppmaxInstallment ? "Máximo de parcelas" : isSubscription ? "Meses" : "Parcelas"}: <strong>{installments}</strong>
                         </p>
                       )}
                       {payment.gateway !== "APPMAX" && payment.billingType && (

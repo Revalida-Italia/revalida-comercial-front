@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSale, listGatewayFees, type CreateSaleCustomer } from "@/services/commercialApi";
-import { createAsaasPaymentLinkForSale } from "@/services/commercialApi";
+import { createAppmaxPaymentLink, createAsaasPaymentLinkForSale } from "@/services/commercialApi";
 import { buildCommissionBreakdown, normalizeCommissionRate } from "@/services/commissionApi";
 import { fetchExchangeRates } from "@/services/exchangeRatesApi";
 import { convertToBrl, isDisplayCurrency } from "@/shared/utils/exchange";
@@ -15,7 +15,6 @@ import {
   DEFAULT_SUBSCRIPTION_CYCLE,
   EMPTY_CUSTOMER,
   EMPTY_PAYMENT,
-  MAX_INSTALLMENTS,
 } from "./constants";
 import type { SalePaymentDraft } from "./types";
 import { hasConfiguredPayment } from "./payment-draft";
@@ -185,14 +184,7 @@ const NewSaleFeature = () => {
   const canGoStep3 = courseGate.ok;
 
   const hasValidPayments = payments.length > 0
-    && payments.every((payment) => {
-      if (!hasConfiguredPayment(payment)) return false;
-      if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
-        const installments = Number(payment.totalInstallments);
-        return Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS;
-      }
-      return true;
-    });
+    && payments.every(hasConfiguredPayment);
 
   const hasExchangeRatesReady = !needsExchangeRates
     || Boolean(exchangeRatesQuery.data?.rates);
@@ -295,8 +287,8 @@ const NewSaleFeature = () => {
         throw new Error("Usuario sem sub/externalId no perfil.");
       }
 
-      if (configuredPayments.length === 0) {
-        throw new Error("Adicione pelo menos um pagamento valido.");
+      if (!hasValidPayments) {
+        throw new Error("Verifique os dados de cada pagamento.");
       }
 
       if (!courseGate.ok || courseItems.length === 0) {
@@ -385,6 +377,13 @@ const NewSaleFeature = () => {
         : "Venda criada com sucesso.";
       toast.success(message);
       if (createdSale?.id && canGenerateContracts()) {
+        const pendingLinks = createdSale.payments.filter((payment) =>
+          payment.gateway === "APPMAX" && payment.status === "PENDING" && !payment.linkPagamento);
+        const results = await Promise.allSettled(pendingLinks.map((payment) =>
+          createAppmaxPaymentLink(createdSale.id, payment.id)));
+        if (results.some((result) => result.status === "rejected")) {
+          toast.error("Venda salva. Confira os links Appmax pendentes na tela do contrato.");
+        }
         navigate(`/vendas/${createdSale.id}/contrato`);
         return;
       }

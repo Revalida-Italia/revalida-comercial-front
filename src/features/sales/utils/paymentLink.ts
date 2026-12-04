@@ -1,5 +1,5 @@
 import type { BillingType, SalePayment, SaleRecord, SubscriptionCycle } from "@/services/commercialApi";
-import { DEFAULT_SUBSCRIPTION_CYCLE, PAYMENT_TYPE_LABELS, BILLING_TYPE_LABELS } from "@/features/new-sale/constants";
+import { DEFAULT_SUBSCRIPTION_CYCLE, paymentTypeLabel, BILLING_TYPE_LABELS } from "@/features/new-sale/constants";
 import type { SalePaymentDraft } from "@/features/new-sale/types";
 
 export function saleHasPaymentLink(sale: { payments?: { linkPagamento?: string | null }[] }): boolean {
@@ -99,7 +99,7 @@ export function getSalePaymentLinks(sale: SaleRecord): SalePaymentLinkItem[] {
 }
 
 export function formatPaymentLinkLabel(payment: SalePaymentLinkItem): string {
-  const typeLabel = PAYMENT_TYPE_LABELS[payment.type] ?? payment.type;
+  const typeLabel = paymentTypeLabel(payment.gateway, payment.type);
   const billing = String(payment.billingType ?? "").trim().toUpperCase();
   const billingLabel = billing && billing !== "UNDEFINED"
     ? BILLING_TYPE_LABELS[billing] ?? null

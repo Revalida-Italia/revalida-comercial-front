@@ -24,7 +24,6 @@ import {
   DEFAULT_SUBSCRIPTION_CYCLE,
   EMPTY_CUSTOMER,
   EMPTY_PAYMENT,
-  MAX_INSTALLMENTS,
 } from "./constants";
 import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
 import { buildUpdateSalePayments } from "./buildSaleUpdate";
@@ -308,14 +307,7 @@ const EditSaleFeature = () => {
   );
 
   const hasValidPayments = payments.length > 0
-    && payments.every((payment) => {
-      if (!hasConfiguredPayment(payment)) return false;
-      if (["INSTALLMENT", "SUBSCRIPTION"].includes(payment.paymentType)) {
-        const installments = Number(payment.totalInstallments);
-        return Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS;
-      }
-      return true;
-    });
+    && payments.every(hasConfiguredPayment);
 
   const hasExchangeRatesReady = !needsExchangeRates
     || Boolean(exchangeRatesQuery.data?.rates);
@@ -399,7 +391,7 @@ const EditSaleFeature = () => {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!id) throw new Error("ID da venda não informado.");
-      if (configuredPayments.length === 0) throw new Error("Adicione pelo menos um pagamento válido.");
+      if (!hasValidPayments) throw new Error("Verifique os dados de cada pagamento.");
       if (legacy) {
         if (legacyItems.length === 0) throw new Error("Esta venda não tem produtos.");
       } else if (!courseGate.ok || courseItems.length === 0) {

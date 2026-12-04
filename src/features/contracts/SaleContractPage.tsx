@@ -16,9 +16,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import SaleDetailsCard from "@/features/contracts/SaleDetailsCard";
+import { AppmaxLinkButton } from "@/features/sales/molecules/AppmaxLinkButton";
 import { type SaleRecord } from "@/services/commercialApi";
 import type { CourseContractItem } from "@/services/contractsApi";
 import { readCourseItems } from "@/features/new-sale/courses/model";
+import { paymentTypeLabel } from "@/features/new-sale/constants";
 import {
   generateContract,
   listContractModels,
@@ -32,6 +34,7 @@ import {
 } from "@/services/contractsApi";
 import { t, tCount } from "@/i18n";
 import { formatCurrency } from "@/shared/utils/format";
+import { getPaymentGrossValue } from "@/shared/utils/payment";
 import {
   buildRevalidaPayload,
   buildRevalidaSummary,
@@ -732,6 +735,32 @@ export default function SaleContractPage() {
         {saleQuery.isLoading ? <Skeleton className="h-5 w-40" /> : clients ? <span>{clients}</span> : null}
         {prefillQuery.isFetching && !prefillQuery.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
       </div>
+
+      {sale?.payments?.filter((payment) => payment.gateway === "APPMAX" && payment.status === "PENDING" &&
+        sale.currency === "BRL" && sale.status !== "ARCHIVED").map((payment) => (
+        <section key={payment.id} className="mb-4 space-y-2 rounded-lg bg-card p-4">
+          <h2 className="font-semibold">
+            Link Appmax · {paymentTypeLabel(payment.gateway, payment.type)}
+            {payment.type === "INSTALLMENT" && payment.totalInstallments ? ` em até ${payment.totalInstallments}x` : ""}
+            {" · "}{formatCurrency(getPaymentGrossValue({ ...payment, paymentType: payment.type }), "BRL")}
+          </h2>
+          {payment.linkPagamento ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <a className="break-all text-primary underline" href={payment.linkPagamento} target="_blank" rel="noopener noreferrer">
+                {payment.linkPagamento}
+              </a>
+              <Button type="button" size="sm" variant="outline" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(payment.linkPagamento!);
+                  toast.success("Link Appmax copiado.");
+                } catch {
+                  toast.error("Selecione o link para copiá-lo manualmente.");
+                }
+              }}>Copiar link Appmax</Button>
+            </div>
+          ) : <AppmaxLinkButton saleId={saleId} paymentId={payment.id} />}
+        </section>
+      ))}
 
       {body}
 

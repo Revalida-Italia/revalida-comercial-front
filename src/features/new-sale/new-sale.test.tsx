@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setProfile } from "@/lib/session";
 import NewSaleFeature from "./new-sale";
+import EditSaleFeature from "./edit-sale";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/ui/date-picker", () => ({
@@ -16,6 +17,9 @@ vi.mock("@/services/commercialApi", async () => {
   return {
     ...actual,
     createSale: vi.fn(),
+    getSaleById: vi.fn(),
+    updateSale: vi.fn(),
+    createAppmaxPaymentLink: vi.fn(),
     listGatewayFees: vi.fn(),
     createAsaasPaymentLinkForSale: vi.fn(),
   };
@@ -29,18 +33,25 @@ vi.mock("@/features/new-sale/courses/catalogApi", () => ({
   catalogUsesMock: () => false,
 }));
 
-const { createSale, listGatewayFees } = await import("@/services/commercialApi");
+vi.mock("@/services/contractsApi", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/services/contractsApi")>(),
+  listSaleStudents: vi.fn().mockResolvedValue([]),
+}));
+
+const { createSale, createAppmaxPaymentLink, getSaleById, updateSale, listGatewayFees } = await import("@/services/commercialApi");
 const { listProducts } = await import("@/services/productsApi");
 const { listCourseCatalog } = await import("@/features/new-sale/courses/catalogApi");
 const { toast } = await import("sonner");
 
-function renderWizard() {
+function renderWizard(path = "/nova-venda") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/nova-venda"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/nova-venda" element={<NewSaleFeature />} />
+          <Route path="/vendas/:id/editar" element={<EditSaleFeature />} />
+          <Route path="/vendas/:id" element={<div>Detalhes da venda</div>} />
           <Route path="/vendas/:id/contrato" element={<div>CONTRATO</div>} />
         </Routes>
       </MemoryRouter>
@@ -64,7 +75,7 @@ function clickNext() {
   fireEvent.click(buttons[0]);
 }
 
-async function fillAndConfirm(options?: { translation?: boolean }) {
+async function reachPayments(options?: { translation?: boolean }) {
   fireEvent.change(screen.getByPlaceholderText("Nome completo"), { target: { value: "Maria Souza" } });
   fireEvent.change(screen.getByPlaceholderText("+55 (34) 99999-9999"), { target: { value: "11988880000" } });
   fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
@@ -80,6 +91,10 @@ async function fillAndConfirm(options?: { translation?: boolean }) {
   clickNext();
 
   await screen.findByRole("heading", { name: "Pagamentos" });
+}
+
+async function fillAndConfirm(options?: { translation?: boolean }) {
+  await reachPayments(options);
   await pick(0, "WISE");
   await pick(1, /À vista/);
   await pick(2, "PIX");
@@ -114,6 +129,72 @@ beforeEach(() => {
 });
 
 describe("new sale", () => {
+  it("restaura o máximo Appmax na edição e salva o novo limite", async () => {
+    vi.mocked(listGatewayFees).mockResolvedValue([{
+      gateway: "APPMAX", paymentOptions: [{ paymentType: "INSTALLMENT", feeRate: 0 }],
+    }]);
+    vi.mocked(getSaleById).mockResolvedValue({
+      id: "sale-99", currency: "BRL", status: "PENDING",
+      clients: [{ nameCiphertext: "Maria Souza", telefone: "11988880000" }],
+      items: [{ productId: "product-1" }],
+      payments: [{ gateway: "APPMAX", type: "INSTALLMENT", amount: 100, totalInstallments: 5, dueDate: "2026-12-10" }],
+    } as never);
+    renderWizard("/vendas/sale-99/editar?step=3");
+    const max = await screen.findByLabelText("Máximo de parcelas *");
+    expect(max).toHaveValue(5);
+    fireEvent.change(max, { target: { value: "13" } });
+    expect(screen.getByRole("button", { name: "Próximo" })).toBeDisabled();
+    fireEvent.change(max, { target: { value: "10" } });
+    clickNext();
+    fireEvent.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+    await waitFor(() => expect(updateSale).toHaveBeenCalledWith("sale-99", expect.objectContaining({
+      payments: [expect.objectContaining({ gateway: "APPMAX", type: "INSTALLMENT", amount: 100, totalInstallments: 10 })],
+    })));
+  });
+
+  it.each(["emitido", "indisponível"])("envia o máximo escolhido e abre o contrato com o link Appmax %s", async (outcome) => {
+    setProfile({ sub: "seller-1", email: "s@example.com", name: "Seller", role: "SELLER", roles: ["SELLER"] });
+    if (outcome === "indisponível") {
+      vi.mocked(createAppmaxPaymentLink).mockRejectedValueOnce(new Error("Appmax indisponível"));
+    } else {
+      vi.mocked(createAppmaxPaymentLink).mockResolvedValueOnce("https://checkout.example/pl/42");
+    }
+    vi.mocked(listGatewayFees).mockResolvedValue([{
+      gateway: "APPMAX",
+      paymentOptions: ["ENTRY", "SUBSCRIPTION", "FULL_PAYMENT", "INSTALLMENT"].map(paymentType => ({ paymentType, feeRate: 0 })),
+    }]);
+    vi.mocked(createSale).mockResolvedValue({
+      id: "sale-99", payments: [{ id: "payment-77", gateway: "APPMAX", status: "PENDING" }],
+    } as never);
+    renderWizard();
+    await reachPayments();
+    await pick(0, "APPMAX");
+    const method = screen.getAllByRole("combobox")[1];
+    fireEvent.click(method);
+    expect(await screen.findByRole("option", { name: /Pix/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("option", { name: /Parcelamento/ }));
+    expect(screen.getByText(/Links Appmax permitem parcelamento em até 12x sem juros/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("0,00"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Selecionar data"), { target: { value: "2026-12-10" } });
+    const max = screen.getByLabelText("Máximo de parcelas *");
+    expect(max).toHaveAttribute("max", "12");
+    fireEvent.change(max, { target: { value: "13" } });
+    expect(screen.getByRole("button", { name: "Próximo" })).toBeDisabled();
+    fireEvent.change(max, { target: { value: "12" } });
+    clickNext();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venda" }));
+    await waitFor(() => expect(createSale).toHaveBeenCalledWith(expect.objectContaining({
+      payments: [expect.objectContaining({ gateway: "APPMAX", type: "INSTALLMENT", amount: 100, totalInstallments: 12 })],
+    })));
+    expect(await screen.findByText("CONTRATO")).toBeInTheDocument();
+    expect(createAppmaxPaymentLink).toHaveBeenCalledWith("sale-99", "payment-77");
+    expect(createSale).toHaveBeenCalledTimes(1);
+    if (outcome === "indisponível") {
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Venda salva"));
+    }
+  });
+
   it("loads the published courses once and does not offer a generic product", async () => {
     setProfile({ sub: "seller-1", email: "s@example.com", name: "Seller", role: "SELLER", roles: ["SELLER"] });
     renderWizard();

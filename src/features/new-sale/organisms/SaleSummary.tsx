@@ -21,7 +21,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PAYMENT_TYPE_LABELS, SUBSCRIPTION_CYCLE_LABELS } from "../constants";
+import { APPMAX_INSTALLMENT_TERMS, paymentTypeLabel, SUBSCRIPTION_CYCLE_LABELS } from "../constants";
 import type { ConfiguredSalePayment, FilledSaleCustomer, SaleSummaryItem } from "../types";
 import EditableSection from "@/features/sales/organisms/EditableSection";
 import CommissionPayControl from "@/features/sales/organisms/CommissionPayControl";
@@ -317,7 +317,7 @@ const SaleSummary = ({
                     )}
                   </div>
                   <p className="text-muted-foreground">
-                    {PAYMENT_TYPE_LABELS[payment.paymentType] ?? payment.paymentType}
+                    {paymentTypeLabel(payment.gateway, payment.paymentType)}
                     {(() => {
                       const feeRate = getFeeRate(payment.gateway, payment.paymentType);
                       return feeRate > 0 ? ` - taxa ${feeRate}%` : "";
@@ -334,7 +334,11 @@ const SaleSummary = ({
                     {money(getPaymentGrossValue(payment, configuredPayments), lineCurrency)}
                   </p>
                   {installmentLabel && (
-                    <p className="text-xs text-muted-foreground">{installmentLabel}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isAppmax && payment.paymentType === "INSTALLMENT"
+                        ? `Até ${payment.totalInstallments}x no cartão. ${APPMAX_INSTALLMENT_TERMS}`
+                        : installmentLabel}
+                    </p>
                   )}
                   {payment.dueDate && <p className="text-xs text-muted-foreground">Vencimento: {showDate(payment.dueDate)}</p>}
                   {isPaid && payment.paymentDate && (
@@ -484,10 +488,14 @@ const SaleSummary = ({
               return (
               <div key={`${payment.gateway}-${payment.paymentType}-${idx}`} className="rounded-md border bg-background p-2 space-y-0.5">
                 <p className="text-xs font-semibold text-foreground">
-                  {payment.gateway} · {PAYMENT_TYPE_LABELS[source?.paymentType ?? payment.paymentType] ?? payment.paymentType}
+                  {payment.gateway} · {paymentTypeLabel(payment.gateway, source?.paymentType ?? payment.paymentType)}
                 </p>
                 {installmentLabel && (
-                  <p className="text-xs text-muted-foreground">{installmentLabel}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {source?.gateway === "APPMAX" && source.paymentType === "INSTALLMENT"
+                      ? `Até ${source.totalInstallments}x no cartão`
+                      : installmentLabel}
+                  </p>
                 )}
                 <p className="flex items-center gap-1 text-xs text-muted-foreground"><Banknote className="h-3 w-3" /> Bruto: {money(payment.grossAmount)}</p>
                 <p className="flex items-center gap-1 text-xs text-muted-foreground"><MinusCircle className="h-3 w-3" /> Taxa ({payment.feeRate}%): {money(payment.feeAmount)}</p>

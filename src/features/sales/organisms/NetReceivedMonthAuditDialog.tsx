@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { SaleRecord, SalesSummary } from "@/services/commercialApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
-import { PAYMENT_TYPE_LABELS, SALE_STATUS_OPTIONS } from "@/features/new-sale/constants";
+import { paymentTypeLabel, SALE_STATUS_OPTIONS } from "@/features/new-sale/constants";
 import { billingStatusLabel, normalizeBillingStatus } from "@/features/billing-calendar/utils";
 import {
   getSaleCustomerNames,
@@ -93,7 +93,7 @@ function formatSalePayments(sale: SaleRecord): AuditPaymentDisplay[] {
       };
     }
 
-    const typeLabel = PAYMENT_TYPE_LABELS[payment.type] ?? payment.type;
+    const typeLabel = paymentTypeLabel(payment.gateway, payment.type);
     const gatewayLabel = formatGatewayLabel(payment.gateway);
     const installmentLabel = formatInstallmentLabel(contextPayment, currency, {
       allPayments: paymentContext,

@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PAYMENT_TYPE_LABELS } from "@/features/new-sale/constants";
+import { paymentTypeLabel } from "@/features/new-sale/constants";
 import type { GatewayFees, GatewayPaymentOption } from "@/services/commercialApi";
 import { ChevronDown, Pencil } from "lucide-react";
 
@@ -91,7 +91,7 @@ const GatewayFeesCard = ({
                   return (
                     <TableRow key={idx} className="h-10">
                       <TableCell className="py-1.5 text-sm font-medium">
-                        {PAYMENT_TYPE_LABELS[option.paymentType] ?? option.paymentType}
+                        {paymentTypeLabel(gateway.gateway, option.paymentType)}
                       </TableCell>
                       <TableCell className="py-1.5 text-sm">
                         {isEditing ? (
