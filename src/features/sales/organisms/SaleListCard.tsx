@@ -12,7 +12,7 @@ import { isSaleOwner } from "@/features/contracts/access";
 import { canMutateSales } from "@/services/usersApi";
 import { Archive, Eye, Files, Link as LinkIcon } from "lucide-react";
 import {
-  getInstallmentPaymentsProgress,
+  getSalePaymentsProgress,
   getSaleCommissionValue,
   getSaleContractValue,
   getSaleProductName,
@@ -25,7 +25,6 @@ import {
   saleStatusLabel,
   type SalePaymentsProgress,
 } from "../utils";
-import { isCancelledStatus } from "@/features/sales/utils/commissionStatus";
 import { saleHasPaymentLink } from "@/features/sales/utils/paymentLink";
 import { saleOffersHotmartCheckout } from "@/features/sales/utils/hotmartCheckout";
 import CreatePaymentLinkDialog from "./CreatePaymentLinkDialog";
@@ -82,71 +81,16 @@ function progressNote(kind: "installment" | "subscription", progress: SalePaymen
 }
 
 function paymentCell(sale: SaleRecord) {
-  const installments = getInstallmentPaymentsProgress(sale);
-  const subscription = getSubscriptionPaymentsProgress(sale);
-  const summary = sale.financialSummary?.payments;
-
-  const fromProgress = (
-    group: "sales.card.paidInstallments" | "sales.card.paidSubscriptions",
-    progress: SalePaymentsProgress,
-    kind: "installment" | "subscription",
-    cancelled: boolean,
-  ) => ({
-    value: kind === "installment"
-      ? t(progress.total === 1 ? "sales.list.paidOf.one" : "sales.list.paidOf.other", { p: progress.paid, n: progress.total })
-      : paidPhrase(group, progress.paid, progress.total),
-    ratio: progress.total > 0 ? (progress.paid / progress.total) * 100 : 0,
-    settled: progress.pending === 0 && !cancelled && progress.total > 0,
-    note: progressNote(kind, progress, cancelled),
-  });
-
-  if (installments) {
-    const cancelled = installments.pending === 0 && saleHasCancelledPayments(sale, "INSTALLMENT");
-    return fromProgress("sales.card.paidInstallments", installments, "installment", cancelled);
-  }
-  if (subscription) {
-    const cancelled = subscription.pending === 0 && saleHasCancelledPayments(sale, "SUBSCRIPTION");
-    return fromProgress("sales.card.paidSubscriptions", subscription, "subscription", cancelled);
-  }
-  if (summary?.installmentTotal && summary.installmentTotal > 0) {
-    const paid = summary.installmentPaid ?? 0;
-    const total = summary.installmentTotal;
-    const pending = summary.installmentPending ?? Math.max(0, total - paid);
-    return fromProgress("sales.card.paidInstallments", { paid, total, pending }, "installment", false);
-  }
-  if (summary && summary.subscriptionTotal > 0) {
-    return fromProgress(
-      "sales.card.paidSubscriptions",
-      { paid: summary.subscriptionPaid, total: summary.subscriptionTotal, pending: summary.subscriptionPending },
-      "subscription",
-      false,
-    );
-  }
-  if (summary && summary.total > 0) {
-    return fromProgress(
-      "sales.card.paidInstallments",
-      { paid: summary.paid, total: summary.total, pending: summary.pending },
-      "installment",
-      false,
-    );
-  }
-  const payments = sale.payments ?? [];
-  if (payments.length > 0) {
-    const active = payments.filter((payment) => !isCancelledStatus(payment.status));
-    const paid = active.filter((payment) => String(payment.status).toUpperCase() === "PAID").length;
-    const progress = { paid, total: active.length, pending: active.length - paid };
-    return fromProgress(
-      "sales.card.paidInstallments",
-      progress,
-      "installment",
-      progress.pending === 0 && saleHasCancelledPayments(sale),
-    );
-  }
+  const progress = getSalePaymentsProgress(sale);
+  const { paid, total, pending, subscriptionOnly } = progress;
+  const cancelled = pending === 0 && saleHasCancelledPayments(sale);
   return {
-    value: paidPhrase("sales.card.paidInstallments", 0, 0),
-    ratio: 0,
-    settled: false,
-    note: null,
+    value: subscriptionOnly
+      ? paidPhrase("sales.card.paidSubscriptions", paid, total)
+      : t(total === 1 ? "sales.list.paidOf.one" : "sales.list.paidOf.other", { p: paid, n: total }),
+    ratio: total > 0 ? (paid / total) * 100 : 0,
+    settled: pending === 0 && !cancelled && total > 0,
+    note: total || cancelled ? progressNote(subscriptionOnly ? "subscription" : "installment", progress, cancelled) : null,
   };
 }
 
