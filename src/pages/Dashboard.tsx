@@ -5,7 +5,6 @@ import { Notranslate } from "@/components/Notranslate";
 import DisplayCurrencySelect from "@/components/DisplayCurrencySelect";
 import { formatCareerPlanStartDateLabel } from "@/features/admin-career-plan/careerPlanStartDate";
 import UserSearchCard from "@/features/admin-career-plan/organisms/UserSearchCard";
-import DetailedReportSection from "@/features/dashboard/DetailedReportSection";
 import PeriodSelector from "@/features/dashboard/PeriodSelector";
 import { useDashboardPeriod } from "@/features/dashboard/useDashboardPeriod";
 import SaleListCard, { SalesListHeader } from "@/features/sales/organisms/SaleListCard";
@@ -16,8 +15,6 @@ import { t } from "@/i18n";
 import { canViewGlobalSalesExtras, getProfile, hasRole } from "@/lib/session";
 import { canMutateSales, listUsers, searchUsers, type UserSearchResult } from "@/services/usersApi";
 import { listAsaasDuplicates, listSales, type ExchangeScope } from "@/services/commercialApi";
-import { saleDisplayLabel } from "@/features/dashboard/reportModel";
-import { fetchDetailedReport } from "@/services/reportsApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
 import { duplicateSaleIds } from "@/features/sales/asaasDuplicates";
 import { useQuery } from "@tanstack/react-query";
@@ -65,16 +62,6 @@ const Dashboard = () => {
     ),
     enabled: isAdmin,
     staleTime: 60_000,
-  });
-
-  const reportQuery = useQuery({
-    queryKey: ["detailed-report", debouncedFrom, debouncedTo, selectedSellerId ?? ""],
-    queryFn: ({ signal }) => fetchDetailedReport({
-      from: debouncedFrom,
-      to: debouncedTo,
-      sellerId: selectedSellerId,
-      signal,
-    }),
   });
 
   const canReviewAsaasDuplicates = canSeeGlobalSalesExtras;
@@ -249,33 +236,6 @@ const Dashboard = () => {
           exchangeScope={exchangeScope !== "all" ? exchangeScope : undefined}
         />
       </div>
-
-      {reportQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-      ) : reportQuery.isError ? (
-        <div className="rounded-md bg-card p-6 shadow-[0_1px_2px_rgba(36,56,79,0.06)]">
-          <p className="text-sm">Não foi possível carregar o relatório.</p>
-          <Button type="button" variant="outline" className="mt-3" onClick={() => void reportQuery.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      ) : reportQuery.data ? (
-        <DetailedReportSection
-          report={{
-            ...reportQuery.data,
-            payments: reportQuery.data.payments.map((payment) => {
-              const match = sales.find((sale) => sale.id === payment.saleId);
-              return {
-                ...payment,
-                saleLabel: match?.soldAt ? saleDisplayLabel(match.soldAt) : payment.saleLabel,
-              };
-            }),
-          }}
-          showSellers={isAdmin && !selectedSellerId}
-          from={debouncedFrom}
-          to={debouncedTo}
-        />
-      ) : null}
 
       <section className="space-y-3" aria-labelledby="sales-list-title">
         <h2 id="sales-list-title" className="text-xl font-semibold">{t("sales.list.title")}</h2>
