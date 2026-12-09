@@ -1,13 +1,16 @@
 import { useState } from "react";
 import {
+  BadgeCheck,
   BarChart3,
-  CalendarCheck,
   CalendarRange,
+  CreditCard,
+  Filter,
+  Layers,
   LayoutDashboard,
+  ListChecks,
   Newspaper,
   Pencil,
   Phone,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,10 +29,13 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   "unified-dashboard": LayoutDashboard,
   "period-filter": CalendarRange,
   "monthly-history": BarChart3,
-  commissions: Wallet,
-  "sale-edit": Pencil,
-  "payment-date": CalendarCheck,
+  "commission-pay": BadgeCheck,
+  "payment-count": ListChecks,
   "optional-phone": Phone,
+  appmax: CreditCard,
+  "sale-edit": Pencil,
+  "asaas-duplicates": Filter,
+  "visible-modules": Layers,
 };
 
 const ReleaseNotesPrompt = () => {
@@ -50,12 +56,12 @@ const ReleaseNotesPrompt = () => {
         Novidades
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] max-w-xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 space-y-1.5 px-6 pb-3 pr-12 pt-6">
             <DialogTitle>{releaseNotes.title}</DialogTitle>
             <DialogDescription>{releaseNotes.subtitle}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-2">
             {releaseNotes.sections.map((section) => (
               <section key={section.id} className="space-y-3">
                 <h3 className="text-sm font-semibold text-[#0c3559]">{section.title}</h3>
@@ -76,7 +82,7 @@ const ReleaseNotesPrompt = () => {
               </section>
             ))}
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t px-6 py-4">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Fechar
             </Button>

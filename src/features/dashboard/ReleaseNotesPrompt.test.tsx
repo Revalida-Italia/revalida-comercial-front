@@ -66,10 +66,17 @@ describe("release notes", () => {
   it("opens for an admin on the dashboard and stays hidden for a seller", () => {
     setProfile(profile("ADMIN"));
     const adminView = renderDashboard();
-    expect(screen.getByRole("dialog", { name: "Novidades da atualização — Sprint 07/12" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Novidades da atualização — Sprint 07/12" });
+    expect(dialog.className).toContain("max-h-[85vh]");
+    expect(dialog.className).toContain("flex-col");
+    expect(dialog.querySelector(".overflow-y-auto")).not.toBeNull();
     expect(screen.getByText("Sprint 07/12")).toBeInTheDocument();
-    expect(screen.getByText("Ajustes recentes")).toBeInTheDocument();
+    expect(screen.getByText("Integração AppMax e ajustes recentes")).toBeInTheDocument();
     expect(screen.getByText("Dashboard unificada")).toBeInTheDocument();
+    expect(screen.getByText("Integração com AppMax")).toBeInTheDocument();
+    expect(screen.getByText("Baixa e desmarcação de comissão")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Não exibir novamente" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Novidades", hidden: true })).toBeInTheDocument();
     adminView.unmount();
 
