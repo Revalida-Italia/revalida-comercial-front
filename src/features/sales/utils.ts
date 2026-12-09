@@ -49,15 +49,22 @@ export function getSubscriptionPaymentsProgress(sale: SaleRecord): SalePaymentsP
   return progressExcludingCancelled(subscriptions);
 }
 
-export function getInstallmentPaymentsProgress(sale: SaleRecord): SalePaymentsProgress | null {
-  const installments = (sale.payments ?? []).filter(
-    (payment) => String(payment.type).toUpperCase() === "INSTALLMENT",
-  );
-  if (installments.length === 0) {
-    return null;
+export function getSalePaymentsProgress(sale: SaleRecord) {
+  const payments = sale.payments ?? [];
+  if (payments.length) {
+    return {
+      ...progressExcludingCancelled(payments),
+      subscriptionOnly: payments.every((payment) => payment.type === "SUBSCRIPTION"),
+    };
   }
 
-  return progressExcludingCancelled(installments);
+  const summary = sale.financialSummary?.payments;
+  return {
+    paid: summary?.paid ?? 0,
+    total: summary?.total ?? 0,
+    pending: summary?.pending ?? 0,
+    subscriptionOnly: Boolean(summary?.total && summary.total === summary.subscriptionTotal),
+  };
 }
 
 export const isPaymentEligibleForMonthBilling = (payment: SaleRecord["payments"][number]): boolean => {
@@ -93,30 +100,8 @@ export const getSaleNetContractValue = (sale: SaleRecord): number => {
 };
 
 export const formatSalePaymentsProgress = (sale: SaleRecord): string => {
-  const installments = getInstallmentPaymentsProgress(sale);
-  if (installments) {
-    return `${installments.paid}/${installments.total} parcelas pagas`;
-  }
-
-  const subscription = getSubscriptionPaymentsProgress(sale);
-  if (subscription) {
-    return `${subscription.paid}/${subscription.total} assin. pagas`;
-  }
-
-  const summary = sale.financialSummary?.payments;
-  if (!summary) {
-    return String(sale.payments?.length ?? 0);
-  }
-
-  if (summary.installmentTotal && summary.installmentTotal > 0) {
-    return `${summary.installmentPaid ?? 0}/${summary.installmentTotal} parcelas pagas`;
-  }
-
-  if (summary.subscriptionTotal > 0) {
-    return `${summary.subscriptionPaid}/${summary.subscriptionTotal} assin. pagas`;
-  }
-
-  return `${summary.paid} pagos · ${summary.pending} pendentes`;
+  const { paid, total, subscriptionOnly } = getSalePaymentsProgress(sale);
+  return `${paid}/${total} ${subscriptionOnly ? "assin. pagas" : "parcelas pagas"}`;
 };
 
 export function saleHasCancelledPayments(sale: SaleRecord, type?: string): boolean {
@@ -163,6 +148,27 @@ function commissionCountsTowardTotal(
   paymentStatus?: string | null,
 ): boolean {
   return !isCancelledStatus(status) && !isCancelledStatus(paymentStatus);
+}
+
+/** Effective rate on the recorded BRL base, before the commission was deducted. */
+export function getRecordedCommissionRate(sale: SaleRecord): number | null {
+  const commissions = new Map((sale.commissions ?? []).map(row => [row.paymentId, row]));
+  let netTotal = 0;
+  let commissionTotal = 0;
+  for (const payment of sale.payments ?? []) {
+    const commission = commissions.get(payment.id) ?? payment.commission;
+    if (!commission || !commissionCountsTowardTotal(commission.status, payment.status)) continue;
+    // Only unnumbered installment rows store a unit price for the entire block.
+    const units = payment.type === "INSTALLMENT" && !payment.installmentNumber
+      ? payment.totalInstallments ?? 1 : 1;
+    const fee = payment.gatewayFeeRateSnapshot;
+    if (fee == null || fee === "") return null;
+    const net = Number(payment.amount) * units * (1 - Number(fee) / 100);
+    netTotal += net;
+    commissionTotal += Number(commission.amount);
+  }
+  const rate = 100 * commissionTotal / netTotal;
+  return netTotal > 0 && Number.isFinite(rate) ? Number(rate.toFixed(2)) : null;
 }
 
 export const getSaleCommissionValue = (sale: SaleRecord): number => {

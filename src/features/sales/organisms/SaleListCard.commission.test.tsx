@@ -106,6 +106,18 @@ describe("dashboard sale card cancelled subscription", () => {
     expect(screen.queryByText(/120,00/)).not.toBeInTheDocument();
   });
 
+  it("counts a paid card charge and an outstanding PIX together on a mixed sale", () => {
+    const mixed = sale();
+    mixed.payments = [
+      { ...payment(1, "PAID"), type: "INSTALLMENT", totalInstallments: 10 },
+      { ...payment(2, "PENDING"), type: "ONE_TIME", billingType: "PIX" },
+    ];
+    renderCard(mixed);
+
+    expect(screen.getByText("1 de 2 pagas")).toBeInTheDocument();
+    expect(screen.queryByText("Parcelamento quitado")).not.toBeInTheDocument();
+  });
+
   it("hides the pending badge and payment links when the subscription is cancelled", () => {
     setSession({ accessToken: "token" });
     setProfile({
