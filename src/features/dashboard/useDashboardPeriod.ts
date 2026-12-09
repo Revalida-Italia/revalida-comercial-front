@@ -31,11 +31,12 @@ export function useDashboardPeriod() {
   const setRange = useCallback((nextRange: DateRange) => {
     const normalized = normalizeDateRange(nextRange.from, nextRange.to);
     if (!normalized) return;
+    if (normalized.from === range.from && normalized.to === range.to) return;
     const next = new URLSearchParams(params);
     next.set("from", normalized.from);
     next.set("to", normalized.to);
-    setParams(next, { replace: true });
-  }, [params, setParams]);
+    setParams(next);
+  }, [params, range.from, range.to, setParams]);
 
   const selectPreset = useCallback((nextPreset: Exclude<PeriodPreset, "custom">) => {
     setRange(rangeForPreset(nextPreset));
