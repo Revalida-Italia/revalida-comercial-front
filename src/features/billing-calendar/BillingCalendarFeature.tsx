@@ -5,7 +5,7 @@ import { AlertCircle, CalendarFold, CircleCheck, CircleDollarSign, Clock3 } from
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { canManagePaymentStatus, canPayCommission } from "@/lib/session";
 import { getMonthlyBilling, updateSalePaymentStatus } from "@/services/billingCalendarApi";
-import { paySalePaymentCommission } from "@/services/saleCommissionApi";
+import { paySalePaymentCommission, unmarkSalePaymentCommission } from "@/services/saleCommissionApi";
 import { isCancelledStatus, translatePaymentStatusError, translateSaleApiError } from "@/features/sales/utils/commissionStatus";
 import { listUsers } from "@/services/usersApi";
 import { formatCurrency } from "@/shared/utils/format";
@@ -97,15 +97,38 @@ const BillingCalendarFeature = () => {
   });
 
   const payCommissionMutation = useMutation({
-    mutationFn: (input: { saleId: string; paymentId: string }) =>
-      paySalePaymentCommission(input.saleId, input.paymentId),
-    onSuccess: async () => {
+    mutationFn: (input: { saleId: string; paymentId: string; paidAt: string }) =>
+      paySalePaymentCommission(input.saleId, input.paymentId, input.paidAt),
+    onSuccess: async (payment) => {
       toast.success("Comissão marcada como paga.");
+      if (payment.commission) {
+        setSelectedEvent((current) => current ? { ...current, commission: { ...current.commission, ...payment.commission } } : current);
+      }
       await queryClient.invalidateQueries({ queryKey: ["billingCalendar", "monthly"] });
       await queryClient.invalidateQueries({ queryKey: ["sales"] });
     },
     onError: (error: unknown) => {
       toast.error(translateSaleApiError(error, "Não foi possível marcar a comissão como paga."));
+    },
+  });
+
+  const unmarkCommissionMutation = useMutation({
+    mutationFn: (input: { saleId: string; paymentId: string }) =>
+      unmarkSalePaymentCommission(input.saleId, input.paymentId),
+    onSuccess: async (payment) => {
+      toast.success("Comissão marcada como pendente.");
+      setSelectedEvent((current) => {
+        if (!current) return current;
+        const nextCommission = payment.commission ?? current.commission;
+        return nextCommission
+          ? { ...current, commission: { ...current.commission, ...nextCommission, status: nextCommission.status ?? "PENDING" } }
+          : current;
+      });
+      await queryClient.invalidateQueries({ queryKey: ["billingCalendar", "monthly"] });
+      await queryClient.invalidateQueries({ queryKey: ["sales"] });
+    },
+    onError: (error: unknown) => {
+      toast.error(translateSaleApiError(error, "Não foi possível desmarcar a comissão."));
     },
   });
 
@@ -203,13 +226,22 @@ const BillingCalendarFeature = () => {
     });
   };
 
-  const handlePayCommission = () => {
+  const handlePayCommission = (paidAt: string) => {
     const ids = resolvePaymentIds();
     if (!ids) {
       return;
     }
 
-    payCommissionMutation.mutate(ids);
+    payCommissionMutation.mutate({ ...ids, paidAt });
+  };
+
+  const handleUnmarkCommission = () => {
+    const ids = resolvePaymentIds();
+    if (!ids) {
+      return;
+    }
+
+    unmarkCommissionMutation.mutate(ids);
   };
 
   return (
@@ -310,8 +342,9 @@ const BillingCalendarFeature = () => {
         onMarkPaid={handleMarkPaid}
         onMarkPending={handleMarkPending}
         canPayCommission={canMarkCommissionPaid}
-        isPayingCommission={payCommissionMutation.isPending}
+        isPayingCommission={payCommissionMutation.isPending || unmarkCommissionMutation.isPending}
         onPayCommission={handlePayCommission}
+        onUnmarkCommission={handleUnmarkCommission}
       />
     </div>
   );

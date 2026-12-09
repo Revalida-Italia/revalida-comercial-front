@@ -43,7 +43,8 @@ type BillingEventDetailsDialogProps = {
   onMarkPending?: () => void;
   canPayCommission?: boolean;
   isPayingCommission?: boolean;
-  onPayCommission?: () => void;
+  onPayCommission?: (paidAt: string) => void;
+  onUnmarkCommission?: () => void;
 };
 
 function formatEventDate(dateIso?: string | null): string {
@@ -72,6 +73,7 @@ const BillingEventDetailsDialog = ({
   canPayCommission = false,
   isPayingCommission = false,
   onPayCommission,
+  onUnmarkCommission,
 }: BillingEventDetailsDialogProps) => {
   const navigate = useNavigate();
   const saleId = event?.saleId || event?.sale?.id || "";
@@ -239,6 +241,7 @@ const BillingEventDetailsDialog = ({
                   canPayCommission={canPayCommission}
                   isPaying={isPayingCommission}
                   onPay={onPayCommission}
+                  onUnmark={onUnmarkCommission}
                 />
               </div>
             )}

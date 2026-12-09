@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { SalePayment, SalePaymentCommission, SaleRecord } from "@/services/commercialApi";
+import { todayIsoDate } from "@/features/sales/utils/paidAt";
 import SaleDetailPreview from "./SaleDetailPreview";
 
 function commission(
@@ -145,25 +146,40 @@ describe("sale detail commissions", () => {
 
     fireEvent.click(payButtons[0]);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(onPayCommission).toHaveBeenCalledWith("pay_1");
+    expect(onPayCommission).toHaveBeenCalledWith("pay_1", todayIsoDate());
     expect(onMarkPaymentPaid).not.toHaveBeenCalled();
   });
 
-  it("disables the commission action during the hold and shows the eligibility date", () => {
+  it("marks a commission before the eligibility date and unmarks a paid one", () => {
+    const onPayCommission = vi.fn();
+    const onUnmarkCommission = vi.fn();
     const record = cancelledSubscription();
     record.payments = [
       payment(1, "PAID", "PENDING", {
         commission: { canPay: false, eligibleAt: "2026-10-16" } as SalePaymentCommission,
       }),
+      payment(2, "PAID", "PAID", {
+        commission: { canPay: false, paidAt: "2026-10-09T12:00:00.000Z" } as SalePaymentCommission,
+      }),
     ];
-    record.commissions = [record.payments[0].commission!];
+    record.commissions = record.payments.map((item) => item.commission!);
 
-    renderPreview(record, { canPayCommission: true, onPayCommission: vi.fn() });
+    renderPreview(record, { canPayCommission: true, onPayCommission, onUnmarkCommission });
 
-    const buttons = screen.getAllByRole("button", { name: "Marcar comissão como paga" });
-    expect(buttons.every((button) => button.hasAttribute("disabled"))).toBe(true);
-    expect(screen.getAllByText("Disponível em 16/10/2026").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Disponível em/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Comissão: Pendente/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Comissão: Paga em 09\/10\/2026/).length).toBeGreaterThan(0);
+
+    const payButtons = screen.getAllByRole("button", { name: "Marcar comissão como paga" });
+    expect(payButtons.every((button) => !button.hasAttribute("disabled"))).toBe(true);
+    fireEvent.click(payButtons[0]);
+    expect(screen.getByLabelText("Data do pagamento")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(onPayCommission).toHaveBeenCalledWith("pay_1", todayIsoDate());
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Desmarcar comissão" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(onUnmarkCommission).toHaveBeenCalledWith("pay_2");
   });
 
   it("hides the commission action from sellers", () => {

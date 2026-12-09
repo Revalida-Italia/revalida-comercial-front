@@ -64,7 +64,8 @@ type SaleSummaryProps = {
   onOpenStripeCheckout?: (paymentId: string) => void;
   canPayCommission?: boolean;
   payingCommissionPaymentId?: string | null;
-  onPayCommission?: (paymentId: string) => void;
+  onPayCommission?: (paymentId: string, paidAt: string) => void;
+  onUnmarkCommission?: (paymentId: string) => void;
   /** Saved-sale preview: dates in the locale format, and no prompt to fill payments. */
   variant?: "editor" | "record";
   /** When set, the products block becomes the chosen courses. */
@@ -118,6 +119,7 @@ const SaleSummary = ({
   canPayCommission = false,
   payingCommissionPaymentId = null,
   onPayCommission,
+  onUnmarkCommission,
   variant = "editor",
   courseSummary,
   courseLayout = "compact",
@@ -348,7 +350,8 @@ const SaleSummary = ({
                     commission={payment.commission}
                     canPayCommission={canPayCommission}
                     isPaying={Boolean(payment.id && payingCommissionPaymentId === payment.id)}
-                    onPay={payment.id && onPayCommission ? () => onPayCommission(payment.id!) : undefined}
+                    onPay={payment.id && onPayCommission ? (paidAt) => onPayCommission(payment.id!, paidAt) : undefined}
+                    onUnmark={payment.id && onUnmarkCommission ? () => onUnmarkCommission(payment.id!) : undefined}
                   />
                   {isAppmax && saleId && payment.id && payment.status === "PENDING" && !payment.linkPagamento && (
                     <AppmaxLinkButton saleId={saleId} paymentId={payment.id} />
@@ -507,7 +510,12 @@ const SaleSummary = ({
                   isPaying={Boolean(source?.id && payingCommissionPaymentId === source.id)}
                   onPay={
                     source?.id && onPayCommission
-                      ? () => onPayCommission(source.id!)
+                      ? (paidAt) => onPayCommission(source.id!, paidAt)
+                      : undefined
+                  }
+                  onUnmark={
+                    source?.id && onUnmarkCommission
+                      ? () => onUnmarkCommission(source.id!)
                       : undefined
                   }
                 />
