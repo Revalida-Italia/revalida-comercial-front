@@ -16,6 +16,38 @@ export type DateRange = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SAO_PAULO = "America/Sao_Paulo";
+
+type CivilDate = {
+  year: number;
+  month: number;
+  day: number;
+};
+
+function formatCivil(date: CivilDate): string {
+  return `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+}
+
+/** Calendar day in America/Sao_Paulo. Presets use this, never an ISO timestamp. */
+export function saoPauloCivilDate(now = new Date()): CivilDate {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: SAO_PAULO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const read = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: read("year"), month: read("month"), day: read("day") };
+}
+
+function addCivilDays(date: CivilDate, days: number): CivilDate {
+  const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + days));
+  return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() };
+}
+
+function lastDayOfMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
 
 export const PERIOD_PRESET_LABELS: Record<PeriodPreset, string> = {
   today: "Hoje",
@@ -27,6 +59,7 @@ export const PERIOD_PRESET_LABELS: Record<PeriodPreset, string> = {
   custom: "Personalizado",
 };
 
+/** Day shown on a calendar cell, as YYYY-MM-DD, without a time or zone. */
 export function isoDate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -34,39 +67,29 @@ export function isoDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function startOfDay(now: Date): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
 export function rangeForPreset(preset: Exclude<PeriodPreset, "custom">, now = new Date()): DateRange {
-  const today = startOfDay(now);
-  if (preset === "today") {
-    const day = isoDate(today);
-    return { from: day, to: day };
-  }
-  if (preset === "last7") {
-    const start = new Date(today);
-    start.setDate(start.getDate() - 6);
-    return { from: isoDate(start), to: isoDate(today) };
-  }
-  if (preset === "last30") {
-    const start = new Date(today);
-    start.setDate(start.getDate() - 29);
-    return { from: isoDate(start), to: isoDate(today) };
-  }
+  const today = saoPauloCivilDate(now);
+  const todayIso = formatCivil(today);
+  if (preset === "today") return { from: todayIso, to: todayIso };
+  if (preset === "last7") return { from: formatCivil(addCivilDays(today, -6)), to: todayIso };
+  if (preset === "last30") return { from: formatCivil(addCivilDays(today, -29)), to: todayIso };
   if (preset === "thisMonth") {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
-    const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    return { from: isoDate(start), to: isoDate(end) };
+    return {
+      from: formatCivil({ ...today, day: 1 }),
+      to: formatCivil({ ...today, day: lastDayOfMonth(today.year, today.month) }),
+    };
   }
   if (preset === "lastMonth") {
-    const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const end = new Date(today.getFullYear(), today.getMonth(), 0);
-    return { from: isoDate(start), to: isoDate(end) };
+    const month = today.month === 1 ? 12 : today.month - 1;
+    const year = today.month === 1 ? today.year - 1 : today.year;
+    return {
+      from: formatCivil({ year, month, day: 1 }),
+      to: formatCivil({ year, month, day: lastDayOfMonth(year, month) }),
+    };
   }
   return {
-    from: isoDate(new Date(today.getFullYear(), 0, 1)),
-    to: isoDate(new Date(today.getFullYear(), 11, 31)),
+    from: formatCivil({ year: today.year, month: 1, day: 1 }),
+    to: formatCivil({ year: today.year, month: 12, day: 31 }),
   };
 }
 
