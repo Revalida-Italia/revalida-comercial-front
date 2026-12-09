@@ -48,8 +48,8 @@ describe("detailed report", () => {
     expect(report.payments[0]?.id).toBe("open");
     expect(report.payments[0]?.status).toBe("Pendente");
     expect(report.payments[0]?.clientName).toBe("Cliente");
-    expect(report.payments[0]?.saleLabel).toBe("Cliente");
-    expect(report.payments[0]?.saleLabel).not.toContain("sale_1");
+    expect(report.payments[0]?.saleLabel).toBe("—");
+    expect(report.payments[0]?.saleLabel).not.toContain("Cliente");
     expect(report.payments[0]?.commission).toBe("Pendente");
     expect(report.totals.overdue).toBe(0);
     expect(report.totals.pending).toBe(100);
@@ -87,27 +87,31 @@ describe("detailed report", () => {
     expect(sorted.map((row) => row.clientName)).toEqual(["Ana", "Bruno"]);
     expect(sorted[1]?.paidAt).toBe("2026-12-02");
     expect(paymentsToCsv(sorted)).toContain("Cliente;Venda;Parcela");
-    expect(paymentsToCsv(sorted)).toContain("Ana;Ana · 01/12/2026");
+    expect(paymentsToCsv(sorted)).toContain("Ana;01/12/2026");
+    expect(paymentsToCsv(sorted)).not.toContain("Ana ·");
     expect(paymentsToCsv(sorted)).not.toContain("sale_a");
     expect(paymentsToCsv(sorted)).toContain("Paga");
   });
 
-  it("names a sale by the client and date instead of the id", () => {
+  it("shows only the sale date in the Venda column", () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    expect(saleDisplayLabel({ clientName: "Ana", soldAt: "2026-12-09" })).toBe("Ana · 09/12/2026");
-    expect(saleDisplayLabel({ clientName: "Ana" })).toBe("Ana");
-    expect(saleDisplayLabel({ clientName: id, soldAt: id })).toBe("Cliente não informado");
+    expect(saleDisplayLabel("2026-12-09")).toBe("09/12/2026");
+    expect(saleDisplayLabel("2026-12-09T15:00:00.000Z")).toBe("09/12/2026");
+    expect(saleDisplayLabel(undefined)).toBe("—");
+    expect(saleDisplayLabel(id)).toBe("—");
     const report = normalizeDetailedReport({
       success: true,
       data: {
         payments: [payment({
-          sale: { id, sellerId, sellerName: "Ana" },
+          sale: { id, sellerId, sellerName: "Ana", soldAt: "2026-12-09" },
           client: { name: "Ana" },
         })],
       },
     });
+    expect(report.payments[0]?.clientName).toBe("Ana");
     expect(report.payments[0]?.saleId).toBe(id);
-    expect(report.payments[0]?.saleLabel).toBe("Ana");
+    expect(report.payments[0]?.saleLabel).toBe("09/12/2026");
+    expect(report.payments[0]?.saleLabel).not.toContain("Ana");
     expect(report.payments[0]?.saleLabel).not.toContain(id);
   });
 });

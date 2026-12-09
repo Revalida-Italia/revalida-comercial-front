@@ -269,9 +269,7 @@ const Dashboard = () => {
               const match = sales.find((sale) => sale.id === payment.saleId);
               return {
                 ...payment,
-                saleLabel: match?.soldAt
-                  ? saleDisplayLabel({ clientName: payment.clientName, soldAt: match.soldAt })
-                  : payment.saleLabel,
+                saleLabel: match?.soldAt ? saleDisplayLabel(match.soldAt) : payment.saleLabel,
               };
             }),
           }}

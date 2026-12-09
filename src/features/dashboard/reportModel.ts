@@ -1,5 +1,4 @@
 import { billingStatusLabel } from "@/features/billing-calendar/utils";
-import { t } from "@/i18n";
 import { commissionStatusLabel } from "@/features/sales/utils/commissionStatus";
 import { dedupeInstallments, subtractRemovedInstallments } from "@/shared/utils/installmentDuplicates";
 import { formatCurrency, formatDate } from "@/shared/utils/format";
@@ -119,18 +118,12 @@ function readClientName(record: Record<string, unknown>): string {
   return flat || "—";
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Client and sale date, the same way a sale card names a sale. Never the id. */
-export function saleDisplayLabel(input: { clientName?: string | null; soldAt?: string | null }): string {
-  const name = text(input.clientName);
-  const client = name && name !== "—" && !UUID.test(name) ? name : "";
-  const soldAt = text(input.soldAt).slice(0, 10);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(soldAt) ? formatDate(soldAt) : "";
-  if (client && date && date !== "-") return `${client} · ${date}`;
-  if (client) return client;
-  if (date && date !== "-") return date;
-  return t("sales.card.unknownClient");
+/** Sale date only. The client already has its own column, and the id is not shown. */
+export function saleDisplayLabel(soldAt?: string | null): string {
+  const day = text(soldAt).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "—";
+  const formatted = formatDate(day);
+  return formatted === "-" ? "—" : formatted;
 }
 
 function readSaleIdentity(record: Record<string, unknown>): { saleId: string; saleLabel: string } {
@@ -139,7 +132,7 @@ function readSaleIdentity(record: Record<string, unknown>): { saleId: string; sa
   const soldAt = text(sale?.soldAt) || text(record.soldAt) || text(record.saleDate);
   return {
     saleId,
-    saleLabel: saleDisplayLabel({ clientName: readClientName(record), soldAt }),
+    saleLabel: saleDisplayLabel(soldAt),
   };
 }
 
