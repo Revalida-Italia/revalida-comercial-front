@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { friendlyApiErrorMessage } from "@/lib/apiErrorMessage";
 import { clearSession, getSession, setAuthNotice, setSession, type AuthSession } from "@/lib/session";
 
 interface RequestOptions {
@@ -163,6 +164,8 @@ export async function apiRequest<T>(baseUrl: string, path: string, options: Requ
           message = apiError
         }
       }
+      const fieldHint = (payload?.errors ?? []).map((item) => item.field ?? "").filter(Boolean).join(" ")
+      message = friendlyApiErrorMessage(message, undefined, fieldHint)
       const error = new Error(message) as Error & {
         code?: string
         status?: number

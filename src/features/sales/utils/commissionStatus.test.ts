@@ -58,6 +58,14 @@ describe("commission status copy", () => {
       "Não foi possível marcar a comissão como paga.",
     );
     expect(translateSaleApiError(new Error("Falha de rede."), "fallback")).toBe("Falha de rede.");
+    expect(translateSaleApiError(
+      new Error("body/clients/0/documentCiphertext must NOT have fewer than 1 characters"),
+      "Não foi possível marcar a comissão como paga.",
+    )).toBe("Informe o CPF/documento do cliente.");
+    expect(translateSaleApiError(
+      new Error("body/payments/0/amount must be number"),
+      "Não foi possível marcar a comissão como paga.",
+    )).toBe("Não foi possível marcar a comissão como paga.");
   });
 
   it("labels commission status in Portuguese, including the paid date", () => {

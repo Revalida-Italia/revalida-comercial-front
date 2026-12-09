@@ -319,7 +319,7 @@ export type PaymentStatus = "PENDING" | "PAID" | "CANCELLED" | string;
 
 export interface UpdateSaleClient {
   nameCiphertext: string;
-  documentCiphertext?: string;
+  documentCiphertext?: string | null;
   telefone?: string | null;
   email?: string;
 }
@@ -894,7 +894,7 @@ async function createAsaasLinkForPayment(
 function buildClientUpdate(input: AsaasPaymentLinkInput): UpdateSaleClient {
   return {
     nameCiphertext: input.client.nome.trim(),
-    documentCiphertext: input.client.cpf.trim(),
+    documentCiphertext: input.client.cpf.trim() || null,
     telefone: input.client.telefone.trim(),
     ...(input.client.email?.trim() ? { email: input.client.email.trim() } : {}),
   };

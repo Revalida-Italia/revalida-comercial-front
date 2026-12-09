@@ -17,6 +17,7 @@ import { listUsers, searchUsers } from "@/services/usersApi";
 import { buildCommissionBreakdown, normalizeCommissionRate } from "@/services/commissionApi";
 import { fetchExchangeRates } from "@/services/exchangeRatesApi";
 import { convertToBrl, isDisplayCurrency } from "@/shared/utils/exchange";
+import { friendlyApiErrorMessage } from "@/lib/apiErrorMessage";
 import { getProfile, hasRole } from "@/lib/session";
 import { t } from "@/i18n";
 import { listSaleStudents } from "@/services/contractsApi";
@@ -392,7 +393,7 @@ const EditSaleFeature = () => {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!id) throw new Error("ID da venda não informado.");
+      if (!id) throw new Error("Não foi possível identificar a venda.");
       if (!editClients.ok) throw new Error("Telefone inválido.");
       if (!hasValidPayments) throw new Error("Verifique os dados de cada pagamento.");
       if (legacy) {
@@ -447,7 +448,9 @@ const EditSaleFeature = () => {
         toast.error(t("portalAccess.lockedError"));
         return;
       }
-      toast.error(code && !/^[A-Z0-9_]+$/.test(code) ? code : "Erro ao atualizar venda.");
+      toast.error(friendlyApiErrorMessage(
+        code && !/^[A-Z0-9_]+$/.test(code) ? code : "",
+      ));
     },
   });
 
@@ -462,7 +465,7 @@ const EditSaleFeature = () => {
           <Link to="/dashboard"><ArrowLeft className="mr-1 h-4 w-4" />Voltar</Link>
         </Button>
         <p className="text-sm text-destructive">
-          Erro ao carregar venda: {(saleQuery.error as Error)?.message ?? "Venda não encontrada."}
+          Erro ao carregar venda: {friendlyApiErrorMessage((saleQuery.error as Error)?.message ?? "", "Venda não encontrada.")}
         </p>
       </div>
     );

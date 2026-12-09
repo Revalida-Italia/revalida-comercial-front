@@ -1,3 +1,4 @@
+import { friendlyApiErrorMessage } from "@/lib/apiErrorMessage";
 import { formatDate } from "@/shared/utils/format";
 
 export const SALE_API_ERROR_MESSAGES: Record<string, string> = {
@@ -39,7 +40,7 @@ export function translateSaleApiError(error: unknown, fallback: string): string 
     return fallback;
   }
 
-  return message;
+  return friendlyApiErrorMessage(message, fallback);
 }
 
 export function translatePaymentStatusError(

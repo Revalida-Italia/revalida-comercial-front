@@ -38,7 +38,7 @@ export function clientsForSaleEdit(customers: SaleCustomerDraft[]):
     ok: true,
     clients: named.map((customer) => ({
       nameCiphertext: customer.name.trim(),
-      documentCiphertext: customer.document?.trim() ?? "",
+      documentCiphertext: customer.document?.trim() || null,
       telefone: customer.telefone.trim() || null,
       ...(customer.email?.trim() ? { email: customer.email.trim() } : {}),
     })),

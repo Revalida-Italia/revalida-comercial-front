@@ -189,6 +189,9 @@ describe("edit sale subscription", () => {
     const sent = payload.payments ?? [];
 
     expect(payload.asaasSubscriptionId).toBe("sub_asaas_9");
+    expect(payload.clients).toEqual([
+      expect.objectContaining({ nameCiphertext: "Maria Souza", documentCiphertext: null }),
+    ]);
     expect(sent).toHaveLength(sale.payments.length);
     expect(sent.map((payment) => payment.id)).toEqual(sale.payments.map((payment) => payment.id));
     expect(sent.map((payment) => payment.amount)).toEqual(sale.payments.map((payment) => Number(payment.amount)));

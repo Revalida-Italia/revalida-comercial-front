@@ -70,4 +70,17 @@ describe("apiRequest error code", () => {
     expect(retryHotmartCheckoutQuery(0, new Error("falhou"), 3)).toBe(true);
     expect(retryHotmartCheckoutQuery(0, new Error("falhou"), false)).toBe(false);
   });
+
+  it("replaces a raw schema message before the screen can show it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(400, {
+      statusCode: 400,
+      error: "Bad Request",
+      message: "body/clients/0/documentCiphertext must NOT have fewer than 1 characters",
+    }))));
+
+    await expect(apiRequest(API, "/sales/sale_1")).rejects.toMatchObject({
+      message: "Informe o CPF/documento do cliente.",
+      status: 400,
+    });
+  });
 });
