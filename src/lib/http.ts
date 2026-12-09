@@ -5,6 +5,7 @@ interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 interface RefreshResponse {
@@ -114,6 +115,7 @@ export async function apiRequest<T>(baseUrl: string, path: string, options: Requ
     method: options.method ?? "GET",
     headers: buildHeaders(accessToken, options.headers, hasBody),
     body: hasBody ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
 
   let response = await makeRequest(session?.accessToken);

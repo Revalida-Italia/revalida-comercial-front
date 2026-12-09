@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/http";
+import { dedupeInstallments, subtractRemovedInstallments } from "@/shared/utils/installmentDuplicates";
 import type {
   GetMonthlyBillingInput,
   MonthlyBillingResponse,
@@ -65,6 +66,33 @@ function normalizeMonthlyBillingResponse(
     pendingAmount: 0,
     overdueAmount: 0,
   };
+  const events = Array.isArray(base.events)
+    ? base.events.map((event) => ({
+      ...event,
+      amount: toNumber(event.amount),
+      instanceId: event.instanceId || event.paymentId,
+      saleId: event.saleId || event.sale?.id || "",
+      paymentId: event.paymentId || event.instanceId,
+    }))
+    : [];
+  const uniqueEvents = dedupeInstallments(events);
+  const openTotals = subtractRemovedInstallments({
+    pendingCount: toNumber(totals.pendingCount),
+    pendingAmount: toNumber(totals.pendingAmount),
+    overdueCount: toNumber(totals.overdueCount),
+    overdueAmount: toNumber(totals.overdueAmount),
+  }, uniqueEvents.removed);
+  const removedByDate = uniqueEvents.removed.reduce<Record<string, { pending: number; overdue: number; amount: number }>>((acc, event) => {
+    const date = String(event.scheduledDate ?? "").slice(0, 10);
+    if (!date) return acc;
+    const bucket = acc[date] ?? { pending: 0, overdue: 0, amount: 0 };
+    const status = String(event.status ?? "").toUpperCase();
+    bucket.amount += toNumber(event.amount);
+    if (status === "PENDING") bucket.pending += 1;
+    if (status === "OVERDUE") bucket.overdue += 1;
+    acc[date] = bucket;
+    return acc;
+  }, {});
 
   return {
     month: typeof base.month === "number" ? base.month : input.month,
@@ -73,30 +101,25 @@ function normalizeMonthlyBillingResponse(
     totalAmount: toNumber(base.totalAmount),
     totals: {
       paidCount: toNumber(totals.paidCount),
-      pendingCount: toNumber(totals.pendingCount),
-      overdueCount: toNumber(totals.overdueCount),
+      pendingCount: openTotals.pendingCount,
+      overdueCount: openTotals.overdueCount,
       paidAmount: toNumber(totals.paidAmount),
-      pendingAmount: toNumber(totals.pendingAmount),
-      overdueAmount: toNumber(totals.overdueAmount),
+      pendingAmount: openTotals.pendingAmount,
+      overdueAmount: openTotals.overdueAmount,
     },
-    events: Array.isArray(base.events)
-      ? base.events.map((event) => ({
-        ...event,
-        amount: toNumber(event.amount),
-        instanceId: event.instanceId || event.paymentId,
-        saleId: event.saleId || event.sale?.id || "",
-        paymentId: event.paymentId || event.instanceId,
-      }))
-      : [],
+    events: uniqueEvents.rows,
     dailyTotals: Array.isArray(base.dailyTotals)
-      ? base.dailyTotals.map((item) => ({
-        ...item,
-        totalAmount: toNumber(item.totalAmount),
-        count: toNumber(item.count),
-        paidCount: toNumber(item.paidCount),
-        pendingCount: toNumber(item.pendingCount),
-        overdueCount: toNumber(item.overdueCount),
-      }))
+      ? base.dailyTotals.map((item) => {
+        const dropped = removedByDate[item.date];
+        return {
+          ...item,
+          totalAmount: Math.max(0, toNumber(item.totalAmount) - (dropped?.amount ?? 0)),
+          count: Math.max(0, toNumber(item.count) - (dropped ? dropped.pending + dropped.overdue : 0)),
+          paidCount: toNumber(item.paidCount),
+          pendingCount: Math.max(0, toNumber(item.pendingCount) - (dropped?.pending ?? 0)),
+          overdueCount: Math.max(0, toNumber(item.overdueCount) - (dropped?.overdue ?? 0)),
+        };
+      })
       : [],
   };
 }

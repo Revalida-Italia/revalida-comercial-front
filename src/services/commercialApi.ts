@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/http";
 import type { DisplayCurrency, ExchangeRates } from "@/services/exchangeRatesApi";
 import type { CheckoutCurrency } from "@/shared/utils/stripeCheckout";
 import { readStripePaymentMethod, type StripePaymentMethod } from "@/features/sales/utils/stripePaymentMethod";
+import { dedupeInstallments } from "@/shared/utils/installmentDuplicates";
 import { createCobranca } from "@/services/chargesApi";
 import { createAssinatura } from "@/services/subscriptionsApi";
 
@@ -318,7 +319,7 @@ export type PaymentStatus = "PENDING" | "PAID" | "CANCELLED" | string;
 export interface UpdateSaleClient {
   nameCiphertext: string;
   documentCiphertext?: string;
-  telefone?: string;
+  telefone?: string | null;
   email?: string;
 }
 
@@ -417,6 +418,10 @@ export interface ListSalesOptions {
   displayCurrency?: DisplayCurrency;
   exchangeScope?: ExchangeScope;
   originalCurrency?: DisplayCurrency;
+  sellerId?: string;
+  from?: string;
+  to?: string;
+  signal?: AbortSignal;
 }
 
 export type ArchiveSaleResult = {
@@ -445,6 +450,9 @@ export interface SalesDashboardRequest {
   displayCurrency?: DisplayCurrency;
   exchangeScope?: ExchangeScope;
   originalCurrency?: DisplayCurrency;
+  from?: string;
+  to?: string;
+  signal?: AbortSignal;
 }
 
 export interface SalesDashboardPeriod {
@@ -505,10 +513,15 @@ function serviceFlag(
 }
 
 function normalizeSaleRecord(sale: SaleRecord): SaleRecord {
-  const payments = (Array.isArray(sale.payments) ? sale.payments : []).map(normalizeSalePayment);
+  const normalizedPayments = (Array.isArray(sale.payments) ? sale.payments : []).map(normalizeSalePayment);
+  const { rows: payments, removed } = dedupeInstallments(normalizedPayments);
+  const removedIds = new Set(removed.map((payment) => payment.id).filter((id): id is string => Boolean(id)));
   const commissionsFromPayments = payments
     .map((payment) => payment.commission)
     .filter((commission): commission is SalePaymentCommission => Boolean(commission));
+  const listedCommissions = Array.isArray(sale.commissions) && sale.commissions.length > 0
+    ? sale.commissions
+    : commissionsFromPayments;
 
   return {
     ...sale,
@@ -519,9 +532,7 @@ function normalizeSaleRecord(sale: SaleRecord): SaleRecord {
     apostilleIncluded: serviceFlag(sale, "apostilleIncluded"),
     postalExpensesIncluded: serviceFlag(sale, "postalExpensesIncluded"),
     decreeIncluded: serviceFlag(sale, "decreeIncluded"),
-    commissions: Array.isArray(sale.commissions) && sale.commissions.length > 0
-      ? sale.commissions
-      : commissionsFromPayments,
+    commissions: listedCommissions.filter((commission) => !removedIds.has(commission.paymentId)),
   };
 }
 
@@ -549,11 +560,16 @@ export async function listSales(options?: ListSalesOptions): Promise<SalesListRe
     params.set("exchangeScope", options.exchangeScope);
   }
   if (options?.originalCurrency) params.set("originalCurrency", options.originalCurrency);
+  if (options?.sellerId) params.set("sellerId", options.sellerId);
+  if (options?.from) params.set("from", options.from);
+  if (options?.to) params.set("to", options.to);
 
   const queryString = params.toString();
   const url = `/sales${queryString ? `?${queryString}` : ""}`;
 
-  const payload = await apiRequest<ApiEnvelope<SalesListResponse> | SalesListResponse>(CORE_API_URL, url);
+  const payload = await apiRequest<ApiEnvelope<SalesListResponse> | SalesListResponse>(CORE_API_URL, url, {
+    signal: options?.signal,
+  });
 
   if ("sales" in payload && Array.isArray(payload.sales)) {
     return normalizeSalesListResponse(payload);
@@ -940,10 +956,20 @@ export async function createAsaasPaymentLinkForSale(
 }
 
 export async function fetchSalesDashboard(payload: SalesDashboardRequest): Promise<SalesDashboardResponse> {
-  const response = await apiRequest<SalesDashboardEnvelope>(CORE_API_URL, "/sales/dashboard", {
-    method: "POST",
-    body: payload,
-  });
+  const { signal, from, to, ...body } = payload;
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const query = params.toString();
+  const response = await apiRequest<SalesDashboardEnvelope>(
+    CORE_API_URL,
+    `/sales/dashboard${query ? `?${query}` : ""}`,
+    {
+      method: "POST",
+      body,
+      signal,
+    },
+  );
 
   const periods = (response.data?.data ?? []).map((period) => ({
     ...period,
