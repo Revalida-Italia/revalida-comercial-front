@@ -27,6 +27,7 @@ import {
 } from "./constants";
 import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
 import { buildUpdateSalePayments } from "./buildSaleUpdate";
+import { clientsForSaleEdit } from "./customerPhone";
 import { mapSaleToForm } from "./mapSaleToForm";
 import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/utils/payment";
 import type { SalePaymentDraft } from "./types";
@@ -205,16 +206,17 @@ const EditSaleFeature = () => {
     [saleQuery.data],
   );
 
+  const editClients = useMemo(() => clientsForSaleEdit(customers), [customers]);
   const filledCustomers = useMemo(
-    () => customers
-      .filter((c) => c.name.trim() && c.telefone.trim())
-      .map((c) => ({
-        name: c.name.trim(),
-        document: c.document?.trim() || undefined,
-        telefone: c.telefone.trim(),
-        email: c.email?.trim() || undefined,
-      })),
-    [customers],
+    () => (editClients.ok
+      ? editClients.clients.map((customer) => ({
+        name: customer.nameCiphertext,
+        document: customer.documentCiphertext || undefined,
+        telefone: customer.telefone ?? "",
+        email: customer.email,
+      }))
+      : []),
+    [editClients],
   );
 
   function getFeeRate(gateway: string, paymentType: string): number {
@@ -299,7 +301,7 @@ const EditSaleFeature = () => {
     [configuredPayments, commissionRate],
   );
 
-  const canGoStep2 = filledCustomers.length > 0;
+  const canGoStep2 = editClients.ok;
   const canGoStep3 = legacy ? legacyItems.length > 0 : courseGate.ok;
   const courseSummary = useMemo(
     () => buildCourseSummary(courseDraft, catalog, filledCustomers.map((customer) => customer.name)),
@@ -391,6 +393,7 @@ const EditSaleFeature = () => {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!id) throw new Error("ID da venda não informado.");
+      if (!editClients.ok) throw new Error("Telefone inválido.");
       if (!hasValidPayments) throw new Error("Verifique os dados de cada pagamento.");
       if (legacy) {
         if (legacyItems.length === 0) throw new Error("Esta venda não tem produtos.");
@@ -413,12 +416,7 @@ const EditSaleFeature = () => {
         ...(needsExchangeRates ? { originalCurrency } : {}),
         ...(soldAt ? { soldAt } : {}),
         ...(isAdmin && sellerId && sellerId !== originalSellerId ? { sellerId } : {}),
-        clients: filledCustomers.map((c) => ({
-          nameCiphertext: c.name,
-          documentCiphertext: c.document ?? "",
-          telefone: c.telefone,
-          ...(c.email ? { email: c.email } : {}),
-        })),
+        clients: editClients.ok ? editClients.clients : [],
         items: legacy ? legacyItems : courseItems,
         ...(!legacy ? {
           translationIncluded: courseDraft.services.translation,
@@ -490,6 +488,7 @@ const EditSaleFeature = () => {
           {step === 1 && (
             <CustomersStep
               customers={customers}
+              phoneOptional
               canGoNext={canGoStep2}
               onUpdateCustomer={updateCustomer}
               onAddCustomer={addCustomer}
