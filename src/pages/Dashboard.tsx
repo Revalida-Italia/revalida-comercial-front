@@ -6,6 +6,7 @@ import DisplayCurrencySelect from "@/components/DisplayCurrencySelect";
 import { formatCareerPlanStartDateLabel } from "@/features/admin-career-plan/careerPlanStartDate";
 import UserSearchCard from "@/features/admin-career-plan/organisms/UserSearchCard";
 import PeriodSelector from "@/features/dashboard/PeriodSelector";
+import ReleaseNotesPrompt from "@/features/dashboard/ReleaseNotesPrompt";
 import { useDashboardPeriod } from "@/features/dashboard/useDashboardPeriod";
 import SaleListCard, { SalesListHeader } from "@/features/sales/organisms/SaleListCard";
 import SalesFiltersCard from "@/features/sales/organisms/SalesFiltersCard";
@@ -128,7 +129,10 @@ const Dashboard = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border/60 bg-gradient-to-br from-background to-muted/30 px-4 py-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">{t("sales.dashboard.title")}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight">{t("sales.dashboard.title")}</h1>
+            <ReleaseNotesPrompt />
+          </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {t("sales.dashboard.subtitle")}
           </p>

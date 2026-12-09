@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { dismissRelease, RELEASE_NOTES_VERSION } from "@/features/dashboard/releaseNotes";
 import { clearSession, setProfile, setSession, type UserProfile } from "@/lib/session";
 import type { SaleRecord } from "@/services/commercialApi";
 import Dashboard from "./Dashboard";
@@ -73,6 +74,7 @@ function renderDashboard() {
 
 describe("dashboard asaas duplicate access", () => {
   beforeEach(() => {
+    dismissRelease(RELEASE_NOTES_VERSION);
     setSession({ accessToken: "token" });
     vi.mocked(listGatewayFees).mockResolvedValue([]);
     vi.mocked(listSales).mockResolvedValue({
