@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useDebounce } from "use-debounce";
 import { Bar, CartesianGrid, ComposedChart, LabelList, ReferenceLine, XAxis, YAxis } from "recharts";
 import { AlertCircle, Star as LucideStar } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,6 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DisplayCurrencySelect from "@/components/DisplayCurrencySelect";
+import { translateSaleApiError } from "@/features/sales/utils/commissionStatus";
 import { useToast } from "@/hooks/use-toast";
 import { canViewFixedCosts } from "@/lib/session";
 import {
@@ -19,8 +19,6 @@ import {
   type SalesDashboardCareerPlanSummary,
 } from "@/services/commercialApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
-import { listUsers, searchUsers, type UserSearchResult } from "@/services/usersApi";
-import UserSearchCard from "@/features/admin-career-plan/organisms/UserSearchCard";
 import { formatCurrency } from "@/shared/utils/format";
 import { toNumberOrZero } from "@/shared/utils/number";
 import {
@@ -484,6 +482,7 @@ const ChartPanel = ({
 
 const SalesDashboardFeature = ({
   mode,
+  sellerId = "all",
   displayCurrency: displayCurrencyProp,
   searchTerm,
   gateway,
@@ -491,13 +490,9 @@ const SalesDashboardFeature = ({
   exchangeScope,
   originalCurrency,
 }: SalesDashboardFeatureProps) => {
-  const isAdminMode = mode === "admin";
   const canSeeFixedCostsMetric = canViewFixedCosts();
   const { toast } = useToast();
 
-  const [sellerId, setSellerId] = useState("all");
-  const [sellerSearchTerm, setSellerSearchTerm] = useState("");
-  const [debouncedSellerSearchTerm] = useDebounce(sellerSearchTerm, 300);
   const [internalDisplayCurrency, setInternalDisplayCurrency] = useState<DisplayCurrency>("BRL");
   const [activeMetric, setActiveMetric] = useState<DashboardMetricKey>("totalSales");
   const displayCurrency = displayCurrencyProp ?? internalDisplayCurrency;
@@ -514,49 +509,17 @@ const SalesDashboardFeature = ({
     }
   }, [activeMetric, availableMetrics]);
 
-  const usersQuery = useQuery({
-    queryKey: ["dashboard-users", debouncedSellerSearchTerm],
-    queryFn: () => {
-      if (!isAdminMode) {
-        return Promise.resolve<UserSearchResult[]>([]);
-      }
-
-      if (!debouncedSellerSearchTerm.trim()) {
-        return listUsers();
-      }
-
-      return searchUsers(debouncedSellerSearchTerm);
-    },
-    enabled: isAdminMode,
-    staleTime: 60_000,
-  });
-
-  const sellerOptions = useMemo(() => {
-    if (!isAdminMode) {
-      return [];
-    }
-
-    return (usersQuery.data ?? []).filter((user) => user.role === "SELLER" || !user.role);
-  }, [isAdminMode, usersQuery.data]);
-
-  const selectedSeller = useMemo(() => {
-    if (!isAdminMode || sellerId === "all") {
-      return null;
-    }
-
-    return sellerOptions.find((item) => (item.externalId || item.id) === sellerId) ?? null;
-  }, [isAdminMode, sellerId, sellerOptions]);
-
   const normalizedGateway = gateway && gateway !== "all" ? (gateway as PaymentGateway) : undefined;
   const normalizedStatus = status && status !== "all" ? status : undefined;
   const normalizedSearchTerm = searchTerm?.trim() || undefined;
   const normalizedExchangeScope = exchangeScope && exchangeScope !== "all" ? exchangeScope : undefined;
+  const selectedSellerId = sellerId !== "all" ? sellerId : undefined;
 
   const dashboardQuery = useQuery({
     queryKey: [
       "sales-dashboard",
       mode,
-      sellerId,
+      selectedSellerId ?? "",
       displayCurrency,
       normalizedSearchTerm ?? "",
       normalizedGateway ?? "",
@@ -564,17 +527,17 @@ const SalesDashboardFeature = ({
       normalizedExchangeScope ?? "",
       originalCurrency ?? "",
     ],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       fetchSalesDashboard({
-        sellerId: isAdminMode ? sellerId : undefined,
+        sellerId: selectedSellerId,
         displayCurrency,
-        searchTerm: isAdminMode ? undefined : normalizedSearchTerm,
-        gateway: isAdminMode ? undefined : normalizedGateway,
-        status: isAdminMode ? undefined : normalizedStatus,
-        exchangeScope: isAdminMode ? undefined : normalizedExchangeScope,
-        originalCurrency: isAdminMode ? undefined : originalCurrency,
+        searchTerm: normalizedSearchTerm,
+        gateway: normalizedGateway,
+        status: normalizedStatus,
+        exchangeScope: normalizedExchangeScope,
+        originalCurrency,
+        signal,
       }),
-    enabled: !isAdminMode || sellerId !== "all",
   });
 
   useEffect(() => {
@@ -582,7 +545,7 @@ const SalesDashboardFeature = ({
       toast({
         variant: "destructive",
         title: "Erro ao carregar dashboard",
-        description: (dashboardQuery.error as Error).message,
+        description: translateSaleApiError(dashboardQuery.error, "Não foi possível carregar o gráfico."),
       });
     }
   }, [dashboardQuery.error, dashboardQuery.isError, toast]);
@@ -630,99 +593,35 @@ const SalesDashboardFeature = ({
 
   return (
     <div className="space-y-2">
-      {(isAdminMode || showCurrencySelect) && (
-        <div className="space-y-2">
-          {isAdminMode && (
-            <UserSearchCard
-              searchTerm={sellerSearchTerm}
-              onSearchTermChange={(value) => {
-                setSellerSearchTerm(value);
-                if (sellerId !== "all") {
-                  setSellerId("all");
-                }
-              }}
-              searchResults={sellerOptions}
-              isSearching={usersQuery.isLoading || usersQuery.isFetching}
-              selectedUser={selectedSeller}
-              onSelectUser={(user) => {
-                setSellerId(user.externalId || user.id);
-                setSellerSearchTerm(user.email || user.name || "");
-              }}
-              hideResultsWhenSelected
-              selectedItemClassName="bg-[#0c3559] text-white hover:bg-[#0a2c4a]"
-            />
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {showCurrencySelect ? (
-              <DisplayCurrencySelect
-                value={displayCurrency}
-                onChange={setInternalDisplayCurrency}
-                ratesStale={Boolean(dashboardQuery.data?.summary?.ratesStale)}
-                rateDate={dashboardQuery.data?.summary?.rateDate}
-                label="Moeda do balanço"
-              />
-            ) : (
-              <div />
-            )}
-
-            {isAdminMode && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSellerSearchTerm("");
-                  setSellerId("all");
-                }}
-              >
-                Limpar seleção
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {isAdminMode && sellerId === "all" ? (
-        <Card className="border-dashed border-[#cfe0ec] bg-gradient-to-b from-[#f7fbff] via-white to-white">
-          <CardHeader className="space-y-1 p-3 pb-2">
-            <CardTitle className="text-base text-[#0c3559]">Histórico de vendas vs metas</CardTitle>
-            <CardDescription className="text-xs">
-              Selecione um vendedor na busca para carregar os dados do gráfico.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <div className="h-[210px] rounded-xl border border-dashed border-[#d2e3ef] bg-white/65 p-3">
-              <div className="grid h-full grid-rows-[1fr_auto] gap-2">
-                <div className="rounded-lg border border-dashed border-[#dbe8f2] bg-[#f7fbff]" />
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <ChartPanel
-          isLoading={dashboardQuery.isLoading}
-          isError={dashboardQuery.isError}
-          onRetry={() => {
-            void dashboardQuery.refetch();
-          }}
-          periodsEmpty={periods.length === 0}
-          chartRows={chartRows}
-          chartMaxY={chartMaxY}
-          chartMinWidthPx={chartMinWidthPx}
-          minimumGoalLineValue={minimumGoalLineValue}
-          monthlyGoalLineValue={monthlyGoalLineValue}
-          latestPeriod={latestPeriod}
-          periodsCount={periods.length}
-          activeMetric={activeMetric}
-          onMetricChange={setActiveMetric}
-          availableMetrics={availableMetrics}
-          displayCurrency={displayCurrency}
+      {showCurrencySelect && (
+        <DisplayCurrencySelect
+          value={displayCurrency}
+          onChange={setInternalDisplayCurrency}
+          ratesStale={Boolean(dashboardQuery.data?.summary?.ratesStale)}
+          rateDate={dashboardQuery.data?.summary?.rateDate}
+          label="Moeda do balanço"
         />
       )}
+
+      <ChartPanel
+        isLoading={dashboardQuery.isLoading}
+        isError={dashboardQuery.isError}
+        onRetry={() => {
+          void dashboardQuery.refetch();
+        }}
+        periodsEmpty={periods.length === 0}
+        chartRows={chartRows}
+        chartMaxY={chartMaxY}
+        chartMinWidthPx={chartMinWidthPx}
+        minimumGoalLineValue={minimumGoalLineValue}
+        monthlyGoalLineValue={monthlyGoalLineValue}
+        latestPeriod={latestPeriod}
+        periodsCount={periods.length}
+        activeMetric={activeMetric}
+        onMetricChange={setActiveMetric}
+        availableMetrics={availableMetrics}
+        displayCurrency={displayCurrency}
+      />
     </div>
   );
 };

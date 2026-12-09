@@ -1,10 +1,12 @@
 import { toast } from "sonner";
+import { friendlyApiErrorMessage } from "@/lib/apiErrorMessage";
 import { clearSession, getSession, setAuthNotice, setSession, type AuthSession } from "@/lib/session";
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 interface RefreshResponse {
@@ -114,6 +116,7 @@ export async function apiRequest<T>(baseUrl: string, path: string, options: Requ
     method: options.method ?? "GET",
     headers: buildHeaders(accessToken, options.headers, hasBody),
     body: hasBody ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
 
   let response = await makeRequest(session?.accessToken);
@@ -161,6 +164,8 @@ export async function apiRequest<T>(baseUrl: string, path: string, options: Requ
           message = apiError
         }
       }
+      const fieldHint = (payload?.errors ?? []).map((item) => item.field ?? "").filter(Boolean).join(" ")
+      message = friendlyApiErrorMessage(message, undefined, fieldHint)
       const error = new Error(message) as Error & {
         code?: string
         status?: number

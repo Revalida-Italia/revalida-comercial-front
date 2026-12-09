@@ -105,7 +105,7 @@ export function roleDisplayLabel(role?: string): string {
 
 export function homePathForRole(role?: string): string {
   if (role === "ADMIN") {
-    return "/admin";
+    return "/dashboard";
   }
 
   if (role === "FIXED_COSTS_MANAGER") {

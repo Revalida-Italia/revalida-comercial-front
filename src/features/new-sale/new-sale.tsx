@@ -10,6 +10,7 @@ import { fetchExchangeRates } from "@/services/exchangeRatesApi";
 import { convertToBrl, isDisplayCurrency } from "@/shared/utils/exchange";
 import { getProfile } from "@/lib/session";
 import { canGenerateContracts } from "@/features/contracts/access";
+import { friendlyApiErrorMessage } from "@/lib/apiErrorMessage";
 import { asaasNewSalesUnavailableMessage, canAssignAsaasGateway, introducesNewAsaas, useAsaasNewSalesEnabled } from "./asaasNewSales";
 import {
   DEFAULT_SUBSCRIPTION_CYCLE,
@@ -284,7 +285,7 @@ const NewSaleFeature = () => {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!profile?.sub) {
-        throw new Error("Usuario sem sub/externalId no perfil.");
+        throw new Error("Não foi possível identificar sua conta.");
       }
 
       if (!hasValidPayments) {
@@ -393,7 +394,7 @@ const NewSaleFeature = () => {
       setPayments([{ ...EMPTY_PAYMENT }]);
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Erro ao criar venda.");
+      toast.error(friendlyApiErrorMessage(error instanceof Error ? error.message : ""));
     },
   });
 

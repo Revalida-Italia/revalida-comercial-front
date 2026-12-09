@@ -35,6 +35,7 @@ function renderDialog(item: BillingCalendarEvent) {
         onOpenChange={() => undefined}
         onMarkPaid={vi.fn()}
         onPayCommission={vi.fn()}
+        onUnmarkCommission={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -83,5 +84,7 @@ describe("billing event details", () => {
 
     expect(screen.getByRole("button", { name: "Marcar como pendente" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Marcar como pago" })).not.toBeInTheDocument();
+    expect(screen.getByText("Comissão: Paga em 09/10/2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desmarcar comissão" })).toBeEnabled();
   });
 });

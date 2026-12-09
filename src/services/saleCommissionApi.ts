@@ -26,14 +26,36 @@ function unwrapPayment(payload: PayCommissionResponse): SalePayment {
   throw new Error("Resposta de pagamento da comissão fora do contrato esperado.");
 }
 
-export async function paySalePaymentCommission(saleId: string, paymentId: string): Promise<SalePayment> {
+export function commissionMarkPath(saleId: string, paymentId: string): string {
+  return `/sales/${encodeURIComponent(saleId)}/payments/${encodeURIComponent(paymentId)}/commission`;
+}
+
+export function commissionUnmarkPath(saleId: string, paymentId: string): string {
+  return `/sales/${encodeURIComponent(saleId)}/payments/${encodeURIComponent(paymentId)}/commission/unmark`;
+}
+
+export async function paySalePaymentCommission(
+  saleId: string,
+  paymentId: string,
+  paidAt: string,
+): Promise<SalePayment> {
   const payload = await apiRequest<PayCommissionResponse>(
     CORE_API_URL,
-    `/sales/${encodeURIComponent(saleId)}/payments/${encodeURIComponent(paymentId)}/commission`,
+    commissionMarkPath(saleId, paymentId),
     {
       method: "PATCH",
-      body: {},
+      body: { paidAt },
     },
+  );
+
+  return unwrapPayment(payload);
+}
+
+export async function unmarkSalePaymentCommission(saleId: string, paymentId: string): Promise<SalePayment> {
+  const payload = await apiRequest<PayCommissionResponse>(
+    CORE_API_URL,
+    commissionUnmarkPath(saleId, paymentId),
+    { method: "POST" },
   );
 
   return unwrapPayment(payload);

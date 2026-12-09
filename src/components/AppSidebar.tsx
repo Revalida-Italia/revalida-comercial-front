@@ -66,7 +66,6 @@ function buildNavItems(input: {
       icon: Shield,
       path: "/admin",
       subItems: [
-        { label: "Dashboard", path: "/admin" },
         { label: "Usuarios", path: "/admin/users" },
         { label: "Editar Taxas", path: "/admin/payment-gateways" },
         { label: "Eventos de pagamento não conciliados", path: PAYMENT_WEBHOOK_EVENTS_PATH },

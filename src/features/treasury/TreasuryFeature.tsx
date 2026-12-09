@@ -21,7 +21,7 @@ import {
   listCostCenters,
   removeBankAccount,
   removeCostCenter,
-  setBankInitialBalance,
+  setBankInitialBalance as persistBankInitialBalance,
 } from "@/services/treasuryApi";
 import { formatCurrency } from "@/shared/utils/format";
 
@@ -65,7 +65,7 @@ const TreasuryFeature = () => {
   });
 
   const setInitialBalanceMutation = useMutation({
-    mutationFn: ({ id, amount }: { id: string; amount: number }) => setBankInitialBalance(id, amount),
+    mutationFn: ({ id, amount }: { id: string; amount: number }) => persistBankInitialBalance(id, amount),
     onSuccess: async (_data, variables) => {
       setPendingInitialByAccount((prev) => {
         const next = { ...prev };

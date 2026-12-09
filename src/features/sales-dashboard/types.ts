@@ -20,6 +20,8 @@ export interface DashboardMetricOption {
 
 export interface SalesDashboardFeatureProps {
   mode: DashboardMode;
+  /** A seller id narrows the history. Omitted or `"all"` loads every seller the role can see. */
+  sellerId?: string;
   displayCurrency?: DisplayCurrency;
   searchTerm?: string;
   gateway?: string;

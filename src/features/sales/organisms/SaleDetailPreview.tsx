@@ -27,7 +27,8 @@ type SaleDetailPreviewProps = {
   onOpenStripeCheckout?: (paymentId: string) => void;
   canPayCommission?: boolean;
   payingCommissionPaymentId?: string | null;
-  onPayCommission?: (paymentId: string) => void;
+  onPayCommission?: (paymentId: string, paidAt: string) => void;
+  onUnmarkCommission?: (paymentId: string) => void;
 };
 
 function toCommissionView(payment: SalePayment): CommissionPayView | undefined {
@@ -55,6 +56,7 @@ const SaleDetailPreview = ({
   canPayCommission = false,
   payingCommissionPaymentId = null,
   onPayCommission,
+  onUnmarkCommission,
 }: SaleDetailPreviewProps) => {
   const catalogQuery = useQuery({
     queryKey: ["sales", "course-catalog"],
@@ -174,6 +176,7 @@ const SaleDetailPreview = ({
       canPayCommission={canPayCommission}
       payingCommissionPaymentId={payingCommissionPaymentId}
       onPayCommission={onPayCommission}
+      onUnmarkCommission={onUnmarkCommission}
     />
   );
 };

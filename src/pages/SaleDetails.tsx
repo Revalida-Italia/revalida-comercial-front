@@ -25,7 +25,7 @@ import { canManagePaymentStatus, canPayCommission, getProfile, hasRole } from "@
 import { canMutateSales } from "@/services/usersApi";
 import { getSaleById } from "@/services/commercialApi";
 import { updateSalePaymentStatus } from "@/services/billingCalendarApi";
-import { paySalePaymentCommission } from "@/services/saleCommissionApi";
+import { paySalePaymentCommission, unmarkSalePaymentCommission } from "@/services/saleCommissionApi";
 import {
   isCancelledStatus,
   PAYMENT_REVERT_BLOCKED_MESSAGE,
@@ -86,7 +86,8 @@ const SaleDetails = () => {
   });
 
   const payCommissionMutation = useMutation({
-    mutationFn: (paymentId: string) => paySalePaymentCommission(id!, paymentId),
+    mutationFn: (input: { paymentId: string; paidAt: string }) =>
+      paySalePaymentCommission(id!, input.paymentId, input.paidAt),
     onSuccess: async () => {
       toast.success("Comissão marcada como paga.");
       await queryClient.invalidateQueries({ queryKey: ["sale", id] });
@@ -96,6 +97,20 @@ const SaleDetails = () => {
     onError: (error: unknown) => {
       setPayingCommissionPaymentId(null);
       toast.error(translateSaleApiError(error, "Não foi possível marcar a comissão como paga."));
+    },
+  });
+
+  const unmarkCommissionMutation = useMutation({
+    mutationFn: (paymentId: string) => unmarkSalePaymentCommission(id!, paymentId),
+    onSuccess: async () => {
+      toast.success("Comissão marcada como pendente.");
+      await queryClient.invalidateQueries({ queryKey: ["sale", id] });
+      await queryClient.invalidateQueries({ queryKey: ["sales"] });
+      setPayingCommissionPaymentId(null);
+    },
+    onError: (error: unknown) => {
+      setPayingCommissionPaymentId(null);
+      toast.error(translateSaleApiError(error, "Não foi possível desmarcar a comissão."));
     },
   });
 
@@ -119,13 +134,22 @@ const SaleDetails = () => {
     });
   };
 
-  const handlePayCommission = (paymentId: string) => {
+  const handlePayCommission = (paymentId: string, paidAt: string) => {
     if (!id) {
       return;
     }
 
     setPayingCommissionPaymentId(paymentId);
-    payCommissionMutation.mutate(paymentId);
+    payCommissionMutation.mutate({ paymentId, paidAt });
+  };
+
+  const handleUnmarkCommission = (paymentId: string) => {
+    if (!id) {
+      return;
+    }
+
+    setPayingCommissionPaymentId(paymentId);
+    unmarkCommissionMutation.mutate(paymentId);
   };
 
   const handleMarkPaymentPending = (paymentId: string) => {
@@ -385,6 +409,7 @@ const SaleDetails = () => {
             canPayCommission={canMarkCommissionPaid && !isArchived}
             payingCommissionPaymentId={payingCommissionPaymentId}
             onPayCommission={handlePayCommission}
+            onUnmarkCommission={handleUnmarkCommission}
           />
         </CardContent>
       </Card>

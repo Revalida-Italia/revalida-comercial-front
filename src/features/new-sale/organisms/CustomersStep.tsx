@@ -1,5 +1,6 @@
 import type { CreateSaleCustomer } from "@/services/commercialApi";
 import { formatPhone } from "@/features/contracts/contractFormModel";
+import { isFilledPhoneValid } from "@/features/new-sale/customerPhone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,8 @@ import { Plus, Trash2 } from "lucide-react";
 type CustomersStepProps = {
   customers: CreateSaleCustomer[];
   canGoNext: boolean;
+  /** Edit of an existing sale: phone may stay empty. A filled phone still has to be complete. */
+  phoneOptional?: boolean;
   onUpdateCustomer: (index: number, field: keyof CreateSaleCustomer, value: string) => void;
   onAddCustomer: () => void;
   onRemoveCustomer: (index: number) => void;
@@ -18,6 +21,7 @@ type CustomersStepProps = {
 const CustomersStep = ({
   customers,
   canGoNext,
+  phoneOptional = false,
   onUpdateCustomer,
   onAddCustomer,
   onRemoveCustomer,
@@ -62,13 +66,16 @@ const CustomersStep = ({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Telefone *</Label>
+              <Label>{phoneOptional ? "Telefone" : "Telefone *"}</Label>
               <Input
                 type="tel"
                 value={customer.telefone}
                 onChange={(event) => onUpdateCustomer(index, "telefone", formatPhone(event.target.value, customer.telefone))}
                 placeholder="+55 (34) 99999-9999"
               />
+              {phoneOptional && customer.telefone.trim() && !isFilledPhoneValid(customer.telefone) ? (
+                <p className="text-xs text-destructive">Telefone inválido</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label>E-mail</Label>
