@@ -247,8 +247,6 @@ const Dashboard = () => {
           gateway={gateway !== "all" ? gateway : undefined}
           status={status !== "all" ? status : undefined}
           exchangeScope={exchangeScope !== "all" ? exchangeScope : undefined}
-          from={debouncedFrom}
-          to={debouncedTo}
         />
       </div>
 

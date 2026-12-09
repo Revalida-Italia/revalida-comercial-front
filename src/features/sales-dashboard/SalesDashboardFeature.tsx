@@ -489,10 +489,7 @@ const SalesDashboardFeature = ({
   status,
   exchangeScope,
   originalCurrency,
-  from,
-  to,
 }: SalesDashboardFeatureProps) => {
-  const isAdminMode = mode === "admin";
   const canSeeFixedCostsMetric = canViewFixedCosts();
   const { toast } = useToast();
 
@@ -516,35 +513,31 @@ const SalesDashboardFeature = ({
   const normalizedStatus = status && status !== "all" ? status : undefined;
   const normalizedSearchTerm = searchTerm?.trim() || undefined;
   const normalizedExchangeScope = exchangeScope && exchangeScope !== "all" ? exchangeScope : undefined;
+  const selectedSellerId = sellerId !== "all" ? sellerId : undefined;
 
   const dashboardQuery = useQuery({
     queryKey: [
       "sales-dashboard",
       mode,
-      sellerId,
+      selectedSellerId ?? "",
       displayCurrency,
       normalizedSearchTerm ?? "",
       normalizedGateway ?? "",
       normalizedStatus ?? "",
       normalizedExchangeScope ?? "",
       originalCurrency ?? "",
-      from ?? "",
-      to ?? "",
     ],
     queryFn: ({ signal }) =>
       fetchSalesDashboard({
-        sellerId: isAdminMode && sellerId !== "all" ? sellerId : undefined,
+        sellerId: selectedSellerId,
         displayCurrency,
-        searchTerm: isAdminMode ? undefined : normalizedSearchTerm,
-        gateway: isAdminMode ? undefined : normalizedGateway,
-        status: isAdminMode ? undefined : normalizedStatus,
-        exchangeScope: isAdminMode ? undefined : normalizedExchangeScope,
-        originalCurrency: isAdminMode ? undefined : originalCurrency,
-        from,
-        to,
+        searchTerm: normalizedSearchTerm,
+        gateway: normalizedGateway,
+        status: normalizedStatus,
+        exchangeScope: normalizedExchangeScope,
+        originalCurrency,
         signal,
       }),
-    enabled: !isAdminMode || sellerId !== "all",
   });
 
   useEffect(() => {
@@ -610,48 +603,25 @@ const SalesDashboardFeature = ({
         />
       )}
 
-      {isAdminMode && sellerId === "all" ? (
-        <Card className="border-dashed border-[#cfe0ec] bg-gradient-to-b from-[#f7fbff] via-white to-white">
-          <CardHeader className="space-y-1 p-3 pb-2">
-            <CardTitle className="text-base text-[#0c3559]">Histórico de vendas vs metas</CardTitle>
-            <CardDescription className="text-xs">
-              Selecione um vendedor.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <div className="h-[210px] rounded-xl border border-dashed border-[#d2e3ef] bg-white/65 p-3">
-              <div className="grid h-full grid-rows-[1fr_auto] gap-2">
-                <div className="rounded-lg border border-dashed border-[#dbe8f2] bg-[#f7fbff]" />
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                  <div className="h-2.5 rounded bg-[#dbe8f2]" />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <ChartPanel
-          isLoading={dashboardQuery.isLoading}
-          isError={dashboardQuery.isError}
-          onRetry={() => {
-            void dashboardQuery.refetch();
-          }}
-          periodsEmpty={periods.length === 0}
-          chartRows={chartRows}
-          chartMaxY={chartMaxY}
-          chartMinWidthPx={chartMinWidthPx}
-          minimumGoalLineValue={minimumGoalLineValue}
-          monthlyGoalLineValue={monthlyGoalLineValue}
-          latestPeriod={latestPeriod}
-          periodsCount={periods.length}
-          activeMetric={activeMetric}
-          onMetricChange={setActiveMetric}
-          availableMetrics={availableMetrics}
-          displayCurrency={displayCurrency}
-        />
-      )}
+      <ChartPanel
+        isLoading={dashboardQuery.isLoading}
+        isError={dashboardQuery.isError}
+        onRetry={() => {
+          void dashboardQuery.refetch();
+        }}
+        periodsEmpty={periods.length === 0}
+        chartRows={chartRows}
+        chartMaxY={chartMaxY}
+        chartMinWidthPx={chartMinWidthPx}
+        minimumGoalLineValue={minimumGoalLineValue}
+        monthlyGoalLineValue={monthlyGoalLineValue}
+        latestPeriod={latestPeriod}
+        periodsCount={periods.length}
+        activeMetric={activeMetric}
+        onMetricChange={setActiveMetric}
+        availableMetrics={availableMetrics}
+        displayCurrency={displayCurrency}
+      />
     </div>
   );
 };

@@ -20,7 +20,7 @@ export interface DashboardMetricOption {
 
 export interface SalesDashboardFeatureProps {
   mode: DashboardMode;
-  /** Admin chart loads this seller. `"all"` waits for a selection. */
+  /** A seller id narrows the history. Omitted or `"all"` loads every seller the role can see. */
   sellerId?: string;
   displayCurrency?: DisplayCurrency;
   searchTerm?: string;
@@ -28,8 +28,6 @@ export interface SalesDashboardFeatureProps {
   status?: string;
   exchangeScope?: "all" | "with_fx" | "without_fx";
   originalCurrency?: DisplayCurrency;
-  from?: string;
-  to?: string;
 }
 
 export interface SalesDashboardChartRow extends SalesDashboardPeriod {
