@@ -67,12 +67,11 @@ const Dashboard = () => {
   });
 
   const reportQuery = useQuery({
-    queryKey: ["detailed-report", debouncedFrom, debouncedTo, selectedSellerId ?? "", displayCurrency],
+    queryKey: ["detailed-report", debouncedFrom, debouncedTo, selectedSellerId ?? ""],
     queryFn: ({ signal }) => fetchDetailedReport({
       from: debouncedFrom,
       to: debouncedTo,
       sellerId: selectedSellerId,
-      displayCurrency,
       signal,
     }),
   });
@@ -199,7 +198,7 @@ const Dashboard = () => {
               isSearching={usersQuery.isLoading || usersQuery.isFetching}
               selectedUser={selectedSeller}
               onSelectUser={(user) => {
-                setSellerId(user.externalId || user.id);
+                setSellerId(user.externalId.trim() || "all");
                 setSelectedSeller(user);
                 setSellerSearchTerm(user.email || user.name || "");
               }}

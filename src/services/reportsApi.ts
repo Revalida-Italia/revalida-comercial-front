@@ -1,24 +1,27 @@
+import { reportPeriodQuery } from "@/features/dashboard/period";
 import { normalizeDetailedReport, type DetailedReport } from "@/features/dashboard/reportModel";
 import { apiRequest } from "@/lib/http";
-import type { DisplayCurrency } from "@/services/exchangeRatesApi";
 
 const CORE_API_URL = import.meta.env.VITE_CORE_API_URL as string;
 
 export type DetailedReportRequest = {
   from: string;
   to: string;
+  /** Seller external id. Omitted for every seller. */
   sellerId?: string;
-  displayCurrency?: DisplayCurrency;
   signal?: AbortSignal;
 };
 
 export function detailedReportPath(input: Omit<DetailedReportRequest, "signal">): string {
   const params = new URLSearchParams();
-  params.set("from", input.from);
-  params.set("to", input.to);
+  const period = reportPeriodQuery(input.from, input.to);
+  if (period) {
+    params.set("from", period.from);
+    params.set("to", period.to);
+  }
   if (input.sellerId) params.set("sellerId", input.sellerId);
-  if (input.displayCurrency) params.set("displayCurrency", input.displayCurrency);
-  return `/reports/detailed?${params.toString()}`;
+  const query = params.toString();
+  return `/sales/reports/detailed${query ? `?${query}` : ""}`;
 }
 
 export async function fetchDetailedReport(input: DetailedReportRequest): Promise<DetailedReport> {

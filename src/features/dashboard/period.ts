@@ -76,6 +76,14 @@ export function normalizeDateRange(from: string, to: string): DateRange | null {
   return { from: to, to: from };
 }
 
+/** The sales APIs reject a period unless both dates are present. */
+export function reportPeriodQuery(from?: string | null, to?: string | null): DateRange | undefined {
+  const start = from?.trim() ?? "";
+  const end = to?.trim() ?? "";
+  if (!start || !end) return undefined;
+  return normalizeDateRange(start, end) ?? undefined;
+}
+
 export function resolveDashboardRange(from: string | null, to: string | null, now = new Date()): DateRange {
   if (from && to) {
     const normalized = normalizeDateRange(from, to);

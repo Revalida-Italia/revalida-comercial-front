@@ -12,6 +12,8 @@ describe("commission status copy", () => {
   it("translates every commission and payment error code", () => {
     const expected = {
       PAYMENT_NOT_PAID: "O pagamento ainda não está pago.",
+      PAYMENT_DATE_IN_FUTURE: "A data não pode ser futura.",
+      COMMISSION_PAID_DATE_REQUIRED: "Informe a data do pagamento.",
       COMMISSION_HOLD_PERIOD: "A comissão ainda está no período de carência.",
       COMMISSION_CANCELLED: "A comissão está cancelada.",
       SALE_ARCHIVED: "A venda está arquivada.",
@@ -20,6 +22,8 @@ describe("commission status copy", () => {
       COMMISSION_NOT_FOUND: "Comissão não encontrada.",
       PAYMENT_NOT_FOUND: "Pagamento não encontrado.",
       SALE_NOT_FOUND: "Venda não encontrada.",
+      FORBIDDEN: "Você não pode alterar esta comissão.",
+      INVALID_REPORT_PERIOD: "Informe o início e o fim do período.",
     };
 
     expect(SALE_API_ERROR_MESSAGES).toEqual(expected);
@@ -38,6 +42,14 @@ describe("commission status copy", () => {
     );
     expect(translateSaleApiError(new Error("COMMISSION_ALREADY_PAID"), "Não foi possível marcar a comissão como paga.")).toBe(
       "A comissão já está paga.",
+    );
+  });
+
+  it("reads the code field when the message is not the code", () => {
+    const error = new Error("Erro HTTP 400") as Error & { code?: string };
+    error.code = "PAYMENT_DATE_IN_FUTURE";
+    expect(translateSaleApiError(error, "Não foi possível marcar a comissão como paga.")).toBe(
+      "A data não pode ser futura.",
     );
   });
 

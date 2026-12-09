@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { presetForRange, rangeForPreset, resolveDashboardRange } from "./period";
+import { presetForRange, rangeForPreset, reportPeriodQuery, resolveDashboardRange } from "./period";
 
 const now = new Date(2026, 11, 9);
 
@@ -25,5 +25,12 @@ describe("dashboard period", () => {
     expect(resolveDashboardRange(null, null, now)).toEqual(rangeForPreset("thisMonth", now));
     expect(presetForRange({ from: "2026-04-01", to: "2026-04-18" }, now)).toBe("custom");
     expect(presetForRange(rangeForPreset("last7", now), now)).toBe("last7");
+  });
+
+  it("sends a period only when both dates are present", () => {
+    expect(reportPeriodQuery("2026-12-09", "2026-12-01")).toEqual({ from: "2026-12-01", to: "2026-12-09" });
+    expect(reportPeriodQuery("2026-12-01", undefined)).toBeUndefined();
+    expect(reportPeriodQuery(undefined, undefined)).toBeUndefined();
+    expect(reportPeriodQuery("ontem", "2026-12-09")).toBeUndefined();
   });
 });

@@ -38,10 +38,7 @@ describe("paySalePaymentCommission", () => {
 
     expect(vi.mocked(apiRequest).mock.calls[0]?.slice(1)).toEqual([
       "/sales/sale_1/payments/pay_1/commission/unmark",
-      {
-        method: "POST",
-        body: {},
-      },
+      { method: "POST" },
     ]);
     expect(result).toEqual(payment);
   });

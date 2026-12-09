@@ -108,6 +108,23 @@ function readBreakdown(value: unknown, labelKeys: string[]): ReportBreakdown[] {
   });
 }
 
+function readClientName(record: Record<string, unknown>): string {
+  const client = asRecord(record.client);
+  const nested = client ? text(client.name) : "";
+  if (nested) return nested;
+  const flat = text(record.clientName)
+    || (typeof record.client === "string" ? text(record.client) : "")
+    || text(record.cliente);
+  return flat || "—";
+}
+
+function readSaleIdentity(record: Record<string, unknown>): { saleId: string; saleLabel: string } {
+  const sale = asRecord(record.sale);
+  const saleId = text(sale?.id) || text(record.saleId);
+  const saleLabel = text(record.saleLabel) || saleId || "—";
+  return { saleId, saleLabel };
+}
+
 function readPayment(value: unknown, index: number): ReportPayment | null {
   const record = asRecord(value);
   if (!record) return null;
@@ -124,18 +141,19 @@ function readPayment(value: unknown, index: number): ReportPayment | null {
     record.installmentNumber ?? record.installment ?? record.parcela,
   );
   const installment = text(record.installmentLabel)
-    || text(record.parcela)
+    || (typeof record.parcela === "string" ? text(record.parcela) : "")
     || (installmentNumber ? String(installmentNumber) : "—");
   const dueDate = text(record.dueDate ?? record.vencimento).slice(0, 10);
-  const paidAt = text(record.paidAt ?? record.paymentDate ?? record.pagamento).slice(0, 10);
+  const paidAt = text(record.paidDate ?? record.paidAt ?? record.paymentDate ?? record.pagamento).slice(0, 10);
   const commissionLabel = commissionAmount > 0
     ? `${formatCurrency(commissionAmount)} · ${commissionStatusLabel(commissionStatus)}`
     : commissionStatusLabel(commissionStatus);
+  const sale = readSaleIdentity(record);
 
   return {
-    id: text(record.id) || `payment-${index}`,
-    clientName: text(record.clientName ?? record.client ?? record.cliente) || "—",
-    saleLabel: text(record.saleLabel ?? record.saleId ?? record.venda) || "—",
+    id: text(record.paymentId) || text(record.id) || `payment-${index}`,
+    clientName: readClientName(record),
+    saleLabel: sale.saleLabel,
     installment,
     amount,
     dueDate,
@@ -143,7 +161,7 @@ function readPayment(value: unknown, index: number): ReportPayment | null {
     gateway: text(record.gateway) || "—",
     status: billingStatusLabel(rawStatus),
     commission: commissionLabel,
-    saleId: text(record.saleId),
+    saleId: sale.saleId,
     installmentNumber,
     commissionAmount,
     rawStatus,

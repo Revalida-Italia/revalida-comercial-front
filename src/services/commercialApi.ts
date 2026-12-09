@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/http";
 import type { DisplayCurrency, ExchangeRates } from "@/services/exchangeRatesApi";
 import type { CheckoutCurrency } from "@/shared/utils/stripeCheckout";
 import { readStripePaymentMethod, type StripePaymentMethod } from "@/features/sales/utils/stripePaymentMethod";
+import { reportPeriodQuery } from "@/features/dashboard/period";
 import { dedupeInstallments } from "@/shared/utils/installmentDuplicates";
 import { createCobranca } from "@/services/chargesApi";
 import { createAssinatura } from "@/services/subscriptionsApi";
@@ -561,8 +562,11 @@ export async function listSales(options?: ListSalesOptions): Promise<SalesListRe
   }
   if (options?.originalCurrency) params.set("originalCurrency", options.originalCurrency);
   if (options?.sellerId) params.set("sellerId", options.sellerId);
-  if (options?.from) params.set("from", options.from);
-  if (options?.to) params.set("to", options.to);
+  const period = reportPeriodQuery(options?.from, options?.to);
+  if (period) {
+    params.set("from", period.from);
+    params.set("to", period.to);
+  }
 
   const queryString = params.toString();
   const url = `/sales${queryString ? `?${queryString}` : ""}`;
@@ -957,19 +961,12 @@ export async function createAsaasPaymentLinkForSale(
 
 export async function fetchSalesDashboard(payload: SalesDashboardRequest): Promise<SalesDashboardResponse> {
   const { signal, from, to, ...body } = payload;
-  const params = new URLSearchParams();
-  if (from) params.set("from", from);
-  if (to) params.set("to", to);
-  const query = params.toString();
-  const response = await apiRequest<SalesDashboardEnvelope>(
-    CORE_API_URL,
-    `/sales/dashboard${query ? `?${query}` : ""}`,
-    {
-      method: "POST",
-      body,
-      signal,
-    },
-  );
+  const period = reportPeriodQuery(from, to);
+  const response = await apiRequest<SalesDashboardEnvelope>(CORE_API_URL, "/sales/dashboard", {
+    method: "POST",
+    body: period ? { ...body, from: period.from, to: period.to } : body,
+    signal,
+  });
 
   const periods = (response.data?.data ?? []).map((period) => ({
     ...period,

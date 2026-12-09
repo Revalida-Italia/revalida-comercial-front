@@ -10,6 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DisplayCurrencySelect from "@/components/DisplayCurrencySelect";
+import { translateSaleApiError } from "@/features/sales/utils/commissionStatus";
 import { useToast } from "@/hooks/use-toast";
 import { canViewFixedCosts } from "@/lib/session";
 import {
@@ -551,7 +552,7 @@ const SalesDashboardFeature = ({
       toast({
         variant: "destructive",
         title: "Erro ao carregar dashboard",
-        description: (dashboardQuery.error as Error).message,
+        description: translateSaleApiError(dashboardQuery.error, "Não foi possível carregar o gráfico."),
       });
     }
   }, [dashboardQuery.error, dashboardQuery.isError, toast]);

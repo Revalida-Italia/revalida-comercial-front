@@ -26,7 +26,6 @@ function unwrapPayment(payload: PayCommissionResponse): SalePayment {
   throw new Error("Resposta de pagamento da comissão fora do contrato esperado.");
 }
 
-/** Paths the commercial back exposes for a payment commission. Swap here when the pack branch publishes different routes. */
 export function commissionMarkPath(saleId: string, paymentId: string): string {
   return `/sales/${encodeURIComponent(saleId)}/payments/${encodeURIComponent(paymentId)}/commission`;
 }
@@ -56,10 +55,7 @@ export async function unmarkSalePaymentCommission(saleId: string, paymentId: str
   const payload = await apiRequest<PayCommissionResponse>(
     CORE_API_URL,
     commissionUnmarkPath(saleId, paymentId),
-    {
-      method: "POST",
-      body: {},
-    },
+    { method: "POST" },
   );
 
   return unwrapPayment(payload);

@@ -150,15 +150,18 @@ describe("sale detail commissions", () => {
     expect(onMarkPaymentPaid).not.toHaveBeenCalled();
   });
 
-  it("marks a commission before the eligibility date and unmarks a paid one", () => {
+  it("marks a commission before the eligibility date when canPay is true and unmarks a paid one", () => {
     const onPayCommission = vi.fn();
     const onUnmarkCommission = vi.fn();
     const record = cancelledSubscription();
     record.payments = [
       payment(1, "PAID", "PENDING", {
+        commission: { canPay: true, eligibleAt: "2099-12-31" } as SalePaymentCommission,
+      }),
+      payment(2, "PENDING", "PENDING", {
         commission: { canPay: false, eligibleAt: "2026-10-16" } as SalePaymentCommission,
       }),
-      payment(2, "PAID", "PAID", {
+      payment(3, "PAID", "PAID", {
         commission: { canPay: false, paidAt: "2026-10-09T12:00:00.000Z" } as SalePaymentCommission,
       }),
     ];
@@ -171,15 +174,17 @@ describe("sale detail commissions", () => {
     expect(screen.getAllByText(/Comissão: Paga em 09\/10\/2026/).length).toBeGreaterThan(0);
 
     const payButtons = screen.getAllByRole("button", { name: "Marcar comissão como paga" });
+    expect(payButtons.length).toBeGreaterThan(0);
     expect(payButtons.every((button) => !button.hasAttribute("disabled"))).toBe(true);
     fireEvent.click(payButtons[0]);
     expect(screen.getByLabelText("Data do pagamento")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(onPayCommission).toHaveBeenCalledWith("pay_1", todayIsoDate());
+    expect(onPayCommission).not.toHaveBeenCalledWith("pay_2", expect.anything());
 
     fireEvent.click(screen.getAllByRole("button", { name: "Desmarcar comissão" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(onUnmarkCommission).toHaveBeenCalledWith("pay_2");
+    expect(onUnmarkCommission).toHaveBeenCalledWith("pay_3");
   });
 
   it("hides the commission action from sellers", () => {

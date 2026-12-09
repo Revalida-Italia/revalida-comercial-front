@@ -1,67 +1,92 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDetailedReport, paymentsToCsv, sortPayments } from "./reportModel";
 
+const sellerId = "11111111-1111-4111-8111-111111111111";
+
+function payment(overrides: Record<string, unknown>) {
+  return {
+    paymentId: "pay_1",
+    sale: { id: "sale_1", sellerId, sellerName: "Ana" },
+    client: { name: "Cliente" },
+    installmentNumber: 2,
+    amount: 100,
+    dueDate: "2026-11-01",
+    paidDate: null,
+    gateway: "ASAAS",
+    status: "PENDING",
+    commissionStatus: "PENDING",
+    ...overrides,
+  };
+}
+
 describe("detailed report", () => {
-  it("keeps a duplicated pending installment out of the overdue total", () => {
+  it("reads the sales report envelope and drops a duplicated pending installment", () => {
     const report = normalizeDetailedReport({
-      totals: {
-        sold: 300,
-        received: 100,
-        pending: 100,
-        overdue: 100,
-        commissionPaid: 10,
-        commissionPending: 20,
+      success: true,
+      data: {
+        period: { from: "2026-11-01", to: "2026-12-09" },
+        sellerId: null,
+        totals: {
+          sold: 300,
+          received: 100,
+          pending: 100,
+          overdue: 100,
+          commissionPaid: 10,
+          commissionPending: 20,
+        },
+        bySeller: [{ sellerId, sellerName: "Ana", sold: 300, received: 100, pending: 100, overdue: 100, commissionPaid: 10, commissionPending: 20 }],
+        byGateway: [{ gateway: "ASAAS", sold: 300, received: 100, pending: 100, overdue: 100, commissionPaid: 10, commissionPending: 20 }],
+        byMonth: [{ month: "2026-11", sold: 300, received: 100, pending: 100, overdue: 100, commissionPaid: 10, commissionPending: 20 }],
+        payments: [
+          payment({ paymentId: "late", status: "OVERDUE" }),
+          payment({ paymentId: "open", status: "PENDING" }),
+        ],
       },
-      bySeller: [{ sellerId: "s1", sellerName: "Ana", sold: 300 }],
-      byGateway: [{ gateway: "ASAAS", received: 100 }],
-      byMonth: [{ month: "2026-12", sold: 300 }],
-      payments: [
-        {
-          id: "late",
-          clientName: "Cliente",
-          saleId: "sale_1",
-          installmentNumber: 2,
-          amount: 100,
-          dueDate: "2026-11-01",
-          gateway: "ASAAS",
-          status: "OVERDUE",
-          commissionAmount: 10,
-          commissionStatus: "PENDING",
-        },
-        {
-          id: "open",
-          clientName: "Cliente",
-          saleId: "sale_1",
-          installmentNumber: 2,
-          amount: 100,
-          dueDate: "2026-11-01",
-          gateway: "ASAAS",
-          status: "PENDING",
-          commissionAmount: 10,
-          commissionStatus: "PENDING",
-        },
-      ],
     });
 
     expect(report.payments).toHaveLength(1);
     expect(report.payments[0]?.id).toBe("open");
     expect(report.payments[0]?.status).toBe("Pendente");
+    expect(report.payments[0]?.clientName).toBe("Cliente");
+    expect(report.payments[0]?.saleLabel).toBe("sale_1");
+    expect(report.payments[0]?.commission).toBe("Pendente");
     expect(report.totals.overdue).toBe(0);
     expect(report.totals.pending).toBe(100);
     expect(report.totals.sold).toBe(300);
     expect(report.bySeller[0]?.label).toBe("Ana");
+    expect(report.byMonth[0]?.label).toBe("2026-11");
   });
 
   it("sorts payments and exports them as CSV", () => {
     const report = normalizeDetailedReport({
-      payments: [
-        { id: "b", client: "Bruno", saleId: "sale_b", amount: 20, status: "PAID", commissionStatus: "PAID" },
-        { id: "a", client: "Ana", saleId: "sale_a", amount: 50, status: "PENDING", commissionStatus: "PENDING" },
-      ],
+      success: true,
+      data: {
+        payments: [
+          payment({
+            paymentId: "b",
+            sale: { id: "sale_b", sellerId, sellerName: "Bruno" },
+            client: { name: "Bruno" },
+            amount: 20,
+            status: "PAID",
+            paidDate: "2026-12-02",
+            commissionStatus: "PAID",
+          }),
+          payment({
+            paymentId: "a",
+            sale: { id: "sale_a", sellerId, sellerName: "Ana" },
+            client: { name: "Ana" },
+            amount: 50,
+            status: "PENDING",
+            commissionStatus: "PENDING",
+          }),
+        ],
+      },
     });
     const sorted = sortPayments(report.payments, "clientName", "asc");
     expect(sorted.map((row) => row.clientName)).toEqual(["Ana", "Bruno"]);
+    expect(sorted[1]?.paidAt).toBe("2026-12-02");
     expect(paymentsToCsv(sorted)).toContain("Cliente;Venda;Parcela");
     expect(paymentsToCsv(sorted)).toContain("Ana;sale_a");
+    expect(paymentsToCsv(sorted)).toContain("Paga");
   });
 });

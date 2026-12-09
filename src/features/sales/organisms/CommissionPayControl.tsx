@@ -64,7 +64,7 @@ const CommissionPayControl = ({
   const status = String(commission.status ?? "").toUpperCase();
   const isPaid = status === "PAID";
   const isCancelled = isCancelledStatus(status);
-  const showPay = Boolean(canPayCommission && onPay && !isPaid && !isCancelled);
+  const showPay = Boolean(canPayCommission && onPay && commission.canPay && !isPaid && !isCancelled);
   const showUnmark = Boolean(canPayCommission && onUnmark && isPaid);
 
   function openPayDialog() {

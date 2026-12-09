@@ -18,16 +18,16 @@ describe("fetchDetailedReport", () => {
     });
 
     const signal = new AbortController().signal;
+    const sellerId = "11111111-1111-4111-8111-111111111111";
     const report = await fetchDetailedReport({
       from: "2026-12-01",
       to: "2026-12-09",
-      sellerId: "seller 1",
-      displayCurrency: "BRL",
+      sellerId,
       signal,
     });
 
     expect(vi.mocked(apiRequest).mock.calls[0]?.slice(1)).toEqual([
-      "/reports/detailed?from=2026-12-01&to=2026-12-09&sellerId=seller+1&displayCurrency=BRL",
+      `/sales/reports/detailed?from=2026-12-01&to=2026-12-09&sellerId=${sellerId}`,
       { signal },
     ]);
     expect(report.totals.sold).toBe(10);
