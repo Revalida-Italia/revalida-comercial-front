@@ -8,7 +8,7 @@ import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/uti
 import type { ConfiguredSalePayment, FilledSaleCustomer } from "@/features/new-sale/types";
 import { readStripePaymentMethod } from "@/features/sales/utils/stripePaymentMethod";
 import { isCancelledStatus, type CommissionPayView } from "@/features/sales/utils/commissionStatus";
-import { getSaleCommissionValue, saleAllowsStripeCheckoutLink } from "../utils";
+import { getRecordedCommissionRate, getSaleCommissionValue, saleAllowsStripeCheckoutLink } from "../utils";
 import SaleSummary from "@/features/new-sale/organisms/SaleSummary";
 import { buildCourseSummary } from "@/features/new-sale/courses/copy";
 import { listCourseCatalog } from "@/features/new-sale/courses/catalogApi";
@@ -109,7 +109,7 @@ const SaleDetailPreview = ({
     ciclo: payment.ciclo ? (payment.ciclo as ConfiguredSalePayment["ciclo"]) : undefined,
   }));
 
-  const commissionRate = toNumberOrZero(sale.seller?.careerPlan?.individualCommissionRate);
+  const commissionRate = getRecordedCommissionRate(sale);
   const totalCommission = getSaleCommissionValue(sale);
 
   const commissionBreakdown: CommissionBreakdownResult = useMemo(() => {
@@ -132,7 +132,7 @@ const SaleDetailPreview = ({
           totalInstallments: payment.totalInstallments,
         };
       }),
-      commissionRate,
+      commissionRate ?? 0,
     );
 
     return {
@@ -162,8 +162,7 @@ const SaleDetailPreview = ({
       commissionBreakdown={commissionBreakdown}
       estimatedCommission={totalCommission}
       currency={sale.currency || "BRL"}
-      careerPlanName={sale.seller?.careerPlan?.name}
-      showCommissionRateWarning
+      recordedCommissionRate={commissionRate}
       getFeeRate={getFeeRate}
       paymentGrossValue={paymentGrossValue}
       saleId={readOnly ? undefined : sale.id}

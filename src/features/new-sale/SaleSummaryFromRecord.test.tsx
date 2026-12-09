@@ -96,6 +96,27 @@ beforeEach(() => {
 });
 
 describe("SaleSummaryFromRecord", () => {
+  it("shows the recorded 5% after the seller moves to 6%", async () => {
+    const record = sale();
+    record.seller!.careerPlan!.individualCommissionRate = 6;
+    record.payments[0].commission!.amount = 67.5;
+    record.commissions[0].amount = 67.5;
+    vi.mocked(getSaleById).mockResolvedValue(record);
+    renderPreview();
+
+    expect(await screen.findByText("Comissão efetiva da venda · 5%")).toBeInTheDocument();
+    expect(screen.getAllByText(/67,50/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/6%/)).toBeNull();
+  });
+
+  it("does not substitute today's rate when the historical fee is missing", () => {
+    const record = sale();
+    record.payments[0].gatewayFeeRateSnapshot = null;
+    const props = saleSummaryPropsFromRecord(record);
+    expect(props.recordedCommissionRate).toBeNull();
+    expect(props.estimatedCommission).toBe(135);
+  });
+
   it("builds the preview from the form mapping of the saved sale", () => {
     const record = sale();
     const mapped = mapSaleToFormModule.mapSaleToForm(record);

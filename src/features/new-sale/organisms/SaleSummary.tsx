@@ -52,6 +52,7 @@ type SaleSummaryProps = {
   estimatedCommission: number;
   currency: string;
   careerPlanName?: string;
+  recordedCommissionRate?: number | null;
   showCommissionRateWarning?: boolean;
   getFeeRate: (gateway: string, paymentType: string) => number;
   paymentGrossValue: (payment: PaymentValueLike) => number;
@@ -105,6 +106,7 @@ const SaleSummary = ({
   estimatedCommission,
   currency,
   careerPlanName,
+  recordedCommissionRate,
   showCommissionRateWarning = false,
   getFeeRate,
   paymentGrossValue,
@@ -455,7 +457,13 @@ const SaleSummary = ({
           <div className="space-y-0.5">
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <Award className="h-3 w-3" />
-              <Notranslate>{careerPlanName ?? "Não carregado"}</Notranslate> · {commissionBreakdown.commissionRate}%
+              {recordedCommissionRate === undefined ? (
+                <><Notranslate>{careerPlanName ?? "Não carregado"}</Notranslate> · {commissionBreakdown.commissionRate}%</>
+              ) : recordedCommissionRate === null ? (
+                "Percentual histórico indisponível"
+              ) : (
+                <>Comissão efetiva da venda · {recordedCommissionRate.toLocaleString("pt-BR")}%</>
+              )}
             </p>
             {showCommissionRateWarning && commissionBreakdown.commissionRate === 0 && (
               <p className="text-xs text-amber-700">

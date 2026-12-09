@@ -1,9 +1,9 @@
-import { buildCommissionBreakdown, normalizeCommissionRate, type CommissionPaymentInput } from "@/services/commissionApi";
+import { buildCommissionBreakdown, type CommissionPaymentInput } from "@/services/commissionApi";
 import type { SalePayment, SaleRecord } from "@/services/commercialApi";
 import { t } from "@/i18n";
 import { toNumberOrZero } from "@/shared/utils/number";
 import { getPaymentGrossValue, isMonthlySubscriptionPayment } from "@/shared/utils/payment";
-import { getSaleCommissionValue } from "@/features/sales/utils";
+import { getRecordedCommissionRate, getSaleCommissionValue } from "@/features/sales/utils";
 import { mapSaleToForm } from "./mapSaleToForm";
 import type { ConfiguredSalePayment, FilledSaleCustomer, SaleSummaryItem } from "./types";
 import { buildCourseSummary, type CourseSummaryModel } from "./courses/copy";
@@ -18,6 +18,7 @@ export type SaleSummaryFromRecordProps = {
   estimatedCommission: number;
   currency: string;
   careerPlanName?: string;
+  recordedCommissionRate: number | null;
   showCommissionRateWarning: boolean;
   getFeeRate: (gateway: string, paymentType: string) => number;
   paymentGrossValue: (payment: { amount: string | number; paymentType: string; totalInstallments?: string | number }) => number;
@@ -128,10 +129,9 @@ export function saleSummaryPropsFromRecord(
       };
   });
 
-  const commissionRate = normalizeCommissionRate(sale.seller?.careerPlan?.individualCommissionRate);
-  const breakdown = buildCommissionBreakdown(commissionInputs, commissionRate);
-  const savedCommission = getSaleCommissionValue(sale);
-  const estimatedCommission = savedCommission > 0 ? savedCommission : breakdown.totalCommission;
+  const recordedCommissionRate = getRecordedCommissionRate(sale);
+  const breakdown = buildCommissionBreakdown(commissionInputs, recordedCommissionRate ?? 0);
+  const estimatedCommission = getSaleCommissionValue(sale);
 
   return {
     filledCustomers,
@@ -149,6 +149,7 @@ export function saleSummaryPropsFromRecord(
       }),
     },
     estimatedCommission,
+    recordedCommissionRate,
     currency: form.currency,
     careerPlanName: sale.seller?.careerPlan?.name,
     showCommissionRateWarning: false,

@@ -150,6 +150,27 @@ function commissionCountsTowardTotal(
   return !isCancelledStatus(status) && !isCancelledStatus(paymentStatus);
 }
 
+/** Effective rate on the recorded BRL base, before the commission was deducted. */
+export function getRecordedCommissionRate(sale: SaleRecord): number | null {
+  const commissions = new Map((sale.commissions ?? []).map(row => [row.paymentId, row]));
+  let netTotal = 0;
+  let commissionTotal = 0;
+  for (const payment of sale.payments ?? []) {
+    const commission = commissions.get(payment.id) ?? payment.commission;
+    if (!commission || !commissionCountsTowardTotal(commission.status, payment.status)) continue;
+    // Only unnumbered installment rows store a unit price for the entire block.
+    const units = payment.type === "INSTALLMENT" && !payment.installmentNumber
+      ? payment.totalInstallments ?? 1 : 1;
+    const fee = payment.gatewayFeeRateSnapshot;
+    if (fee == null || fee === "") return null;
+    const net = Number(payment.amount) * units * (1 - Number(fee) / 100);
+    netTotal += net;
+    commissionTotal += Number(commission.amount);
+  }
+  const rate = 100 * commissionTotal / netTotal;
+  return netTotal > 0 && Number.isFinite(rate) ? Number(rate.toFixed(2)) : null;
+}
+
 export const getSaleCommissionValue = (sale: SaleRecord): number => {
   const payments = sale.payments ?? [];
   const paymentStatusById = new Map(payments.map((payment) => [payment.id, payment.status]));
