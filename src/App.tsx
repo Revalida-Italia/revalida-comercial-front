@@ -5,7 +5,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import AdminDashboard from "./pages/AdminDashboard";
 import AdminCareerPlan from "./pages/AdminCareerPlan";
 import AdminPaymentGateways from "./pages/AdminPaymentGateways";
 import AdminPaymentWebhookEvents from "./pages/AdminPaymentWebhookEvents";
@@ -14,7 +13,6 @@ import AdminProducts from "@/pages/AdminProducts";
 import AdminProductsCreate from "@/pages/AdminProductsCreate";
 import AdminCreateUser from "@/pages/AdminCreateUser";
 import AdminUsers from "@/pages/AdminUsers";
-import AdminSalesDashboard from "@/pages/AdminSalesDashboard";
 import AdminCostsCalendar from "@/pages/AdminCostsCalendar";
 import AdminTreasury from "@/pages/AdminTreasury";
 import BillingCalendar from "@/pages/BillingCalendar";
@@ -75,8 +73,10 @@ const App = () => (
                 <Route path="/templates" element={<Templates />} />
               </Route>
 
+              <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/admin/sales-dashboard" element={<Navigate to="/dashboard" replace />} />
+
               <Route element={<RequireAdmin />}>
-                <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/carreira" element={<AdminCareerPlan />} />
                 <Route path="/admin/payment-gateways" element={<AdminPaymentGateways />} />
                 <Route path={PAYMENT_WEBHOOK_EVENTS_PATH} element={<AdminPaymentWebhookEvents />} />
@@ -84,7 +84,6 @@ const App = () => (
                 <Route path="/admin/products/new" element={<AdminProductsCreate />} />
                 <Route path="/admin/users" element={<AdminUsers />} />
                 <Route path="/admin/users/new" element={<AdminCreateUser />} />
-                <Route path="/admin/sales-dashboard" element={<AdminSalesDashboard />} />
               </Route>
 
               <Route element={<RequireCostsCalendarAccess />}>

@@ -1,14 +1,22 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Notranslate } from "@/components/Notranslate";
 import DisplayCurrencySelect from "@/components/DisplayCurrencySelect";
+import { formatCareerPlanStartDateLabel } from "@/features/admin-career-plan/careerPlanStartDate";
+import UserSearchCard from "@/features/admin-career-plan/organisms/UserSearchCard";
+import DetailedReportSection from "@/features/dashboard/DetailedReportSection";
+import PeriodSelector from "@/features/dashboard/PeriodSelector";
+import { useDashboardPeriod } from "@/features/dashboard/useDashboardPeriod";
 import SaleListCard, { SalesListHeader } from "@/features/sales/organisms/SaleListCard";
 import SalesFiltersCard from "@/features/sales/organisms/SalesFiltersCard";
 import SalesSummaryCards from "@/features/sales/organisms/SalesSummaryCards";
 import SalesDashboardFeature from "@/features/sales-dashboard/SalesDashboardFeature";
 import { t } from "@/i18n";
-import { canViewGlobalSalesExtras, getProfile } from "@/lib/session";
-import { canMutateSales } from "@/services/usersApi";
+import { canViewGlobalSalesExtras, getProfile, hasRole } from "@/lib/session";
+import { canMutateSales, listUsers, searchUsers, type UserSearchResult } from "@/services/usersApi";
 import { listAsaasDuplicates, listSales, type ExchangeScope } from "@/services/commercialApi";
+import { fetchDetailedReport } from "@/services/reportsApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
 import { duplicateSaleIds } from "@/features/sales/asaasDuplicates";
 import { useQuery } from "@tanstack/react-query";
@@ -17,22 +25,55 @@ import { useDebounce } from "use-debounce";
 
 const Dashboard = () => {
   const canSeeGlobalSalesExtras = canViewGlobalSalesExtras();
+  const isAdmin = hasRole("ADMIN");
+  const { range, preset, debouncedFrom, debouncedTo, selectPreset, setRange } = useDashboardPeriod();
   const [searchTerm, setSearchTerm] = useState("");
   const [gateway, setGateway] = useState("all");
   const [status, setStatus] = useState("all");
   const [exchangeScope, setExchangeScope] = useState<ExchangeScope>("all");
   const [duplicateOnly, setDuplicateOnly] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>("BRL");
+  const [sellerId, setSellerId] = useState("all");
+  const [sellerSearchTerm, setSellerSearchTerm] = useState("");
+  const [selectedSeller, setSelectedSeller] = useState<UserSearchResult | null>(null);
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
+  const [debouncedSellerSearchTerm] = useDebounce(sellerSearchTerm, 300);
+  const selectedSellerId = isAdmin && sellerId !== "all" ? sellerId : undefined;
 
   const salesQuery = useQuery({
-    queryKey: ["sales", debouncedSearchTerm, gateway, status, exchangeScope, displayCurrency],
-    queryFn: () => listSales({
+    queryKey: ["sales", debouncedSearchTerm, gateway, status, exchangeScope, displayCurrency, debouncedFrom, debouncedTo, selectedSellerId ?? ""],
+    queryFn: ({ signal }) => listSales({
       searchTerm: debouncedSearchTerm || undefined,
       gateway: gateway !== "all" ? gateway : undefined,
       status: status !== "all" ? status : undefined,
       exchangeScope: exchangeScope !== "all" ? exchangeScope : undefined,
       displayCurrency,
+      from: debouncedFrom,
+      to: debouncedTo,
+      sellerId: selectedSellerId,
+      signal,
+    }),
+  });
+
+  const usersQuery = useQuery({
+    queryKey: ["dashboard-users", debouncedSellerSearchTerm],
+    queryFn: () => (
+      debouncedSellerSearchTerm.trim()
+        ? searchUsers(debouncedSellerSearchTerm)
+        : listUsers()
+    ),
+    enabled: isAdmin,
+    staleTime: 60_000,
+  });
+
+  const reportQuery = useQuery({
+    queryKey: ["detailed-report", debouncedFrom, debouncedTo, selectedSellerId ?? "", displayCurrency],
+    queryFn: ({ signal }) => fetchDetailedReport({
+      from: debouncedFrom,
+      to: debouncedTo,
+      sellerId: selectedSellerId,
+      displayCurrency,
+      signal,
     }),
   });
 
@@ -52,7 +93,19 @@ const Dashboard = () => {
     setDuplicateOnly(false);
   };
 
-  const sales = useMemo(() => salesQuery.data?.sales ?? [], [salesQuery.data?.sales]);
+  const sellerOptions = useMemo(
+    () => (usersQuery.data ?? []).filter((user) => user.role === "SELLER" || !user.role),
+    [usersQuery.data],
+  );
+  const sales = useMemo(() => {
+    const rows = salesQuery.data?.sales ?? [];
+    if (!selectedSellerId) return rows;
+    return rows.filter((sale) => (
+      sale.sellerId === selectedSellerId
+      || sale.seller?.id === selectedSellerId
+      || sale.seller?.externalId === selectedSellerId
+    ));
+  }, [salesQuery.data?.sales, selectedSellerId]);
   const duplicatesUnavailable = canReviewAsaasDuplicates && duplicatesQuery.isError;
   const duplicateIds = useMemo(
     () => duplicateSaleIds(duplicatesQuery.data ?? []),
@@ -94,7 +147,8 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          <PeriodSelector preset={preset} range={range} onPreset={selectPreset} onRange={setRange} />
           <DisplayCurrencySelect
             value={displayCurrency}
             onChange={setDisplayCurrency}
@@ -130,15 +184,90 @@ const Dashboard = () => {
           showStatusFilter={canSeeGlobalSalesExtras}
         />
 
+        {isAdmin && (
+          <div className="space-y-2">
+            <UserSearchCard
+              searchTerm={sellerSearchTerm}
+              onSearchTermChange={(value) => {
+                setSellerSearchTerm(value);
+                if (sellerId !== "all") {
+                  setSellerId("all");
+                  setSelectedSeller(null);
+                }
+              }}
+              searchResults={sellerOptions}
+              isSearching={usersQuery.isLoading || usersQuery.isFetching}
+              selectedUser={selectedSeller}
+              onSelectUser={(user) => {
+                setSellerId(user.externalId || user.id);
+                setSelectedSeller(user);
+                setSellerSearchTerm(user.email || user.name || "");
+              }}
+              hideResultsWhenSelected
+              selectedItemClassName="bg-[#0c3559] text-white hover:bg-[#0a2c4a]"
+            />
+            {selectedSeller && (
+              <Card className="border-[#cfe0ec]">
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">{selectedSeller.name || selectedSeller.email}</p>
+                    <p className="truncate text-xs text-muted-foreground">{selectedSeller.email}</p>
+                    {selectedSeller.careerPlan ? (
+                      <p className="text-xs text-muted-foreground">
+                        <Notranslate>{selectedSeller.careerPlan.name}</Notranslate>
+                        {" · "}
+                        {formatCareerPlanStartDateLabel(selectedSeller.inTheCareerPlanSince)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSellerSearchTerm("");
+                      setSellerId("all");
+                      setSelectedSeller(null);
+                    }}
+                  >
+                    Limpar seleção
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+
         <SalesDashboardFeature
-          mode="seller"
+          mode={isAdmin ? "admin" : "seller"}
+          sellerId={isAdmin ? sellerId : undefined}
           displayCurrency={displayCurrency}
           searchTerm={debouncedSearchTerm}
           gateway={gateway !== "all" ? gateway : undefined}
           status={status !== "all" ? status : undefined}
           exchangeScope={exchangeScope !== "all" ? exchangeScope : undefined}
+          from={debouncedFrom}
+          to={debouncedTo}
         />
       </div>
+
+      {reportQuery.isLoading ? (
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : reportQuery.isError ? (
+        <div className="rounded-md bg-card p-6 shadow-[0_1px_2px_rgba(36,56,79,0.06)]">
+          <p className="text-sm">Não foi possível carregar o relatório.</p>
+          <Button type="button" variant="outline" className="mt-3" onClick={() => void reportQuery.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      ) : reportQuery.data ? (
+        <DetailedReportSection
+          report={reportQuery.data}
+          showSellers={isAdmin && !selectedSellerId}
+          from={debouncedFrom}
+          to={debouncedTo}
+        />
+      ) : null}
 
       <section className="space-y-3" aria-labelledby="sales-list-title">
         <h2 id="sales-list-title" className="text-xl font-semibold">{t("sales.list.title")}</h2>

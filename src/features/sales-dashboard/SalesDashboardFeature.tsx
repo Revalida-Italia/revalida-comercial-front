@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useDebounce } from "use-debounce";
 import { Bar, CartesianGrid, ComposedChart, LabelList, ReferenceLine, XAxis, YAxis } from "recharts";
 import { AlertCircle, Star as LucideStar } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -19,8 +18,6 @@ import {
   type SalesDashboardCareerPlanSummary,
 } from "@/services/commercialApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
-import { listUsers, searchUsers, type UserSearchResult } from "@/services/usersApi";
-import UserSearchCard from "@/features/admin-career-plan/organisms/UserSearchCard";
 import { formatCurrency } from "@/shared/utils/format";
 import { toNumberOrZero } from "@/shared/utils/number";
 import {
@@ -484,20 +481,20 @@ const ChartPanel = ({
 
 const SalesDashboardFeature = ({
   mode,
+  sellerId = "all",
   displayCurrency: displayCurrencyProp,
   searchTerm,
   gateway,
   status,
   exchangeScope,
   originalCurrency,
+  from,
+  to,
 }: SalesDashboardFeatureProps) => {
   const isAdminMode = mode === "admin";
   const canSeeFixedCostsMetric = canViewFixedCosts();
   const { toast } = useToast();
 
-  const [sellerId, setSellerId] = useState("all");
-  const [sellerSearchTerm, setSellerSearchTerm] = useState("");
-  const [debouncedSellerSearchTerm] = useDebounce(sellerSearchTerm, 300);
   const [internalDisplayCurrency, setInternalDisplayCurrency] = useState<DisplayCurrency>("BRL");
   const [activeMetric, setActiveMetric] = useState<DashboardMetricKey>("totalSales");
   const displayCurrency = displayCurrencyProp ?? internalDisplayCurrency;
@@ -513,39 +510,6 @@ const SalesDashboardFeature = ({
       setActiveMetric("totalSales");
     }
   }, [activeMetric, availableMetrics]);
-
-  const usersQuery = useQuery({
-    queryKey: ["dashboard-users", debouncedSellerSearchTerm],
-    queryFn: () => {
-      if (!isAdminMode) {
-        return Promise.resolve<UserSearchResult[]>([]);
-      }
-
-      if (!debouncedSellerSearchTerm.trim()) {
-        return listUsers();
-      }
-
-      return searchUsers(debouncedSellerSearchTerm);
-    },
-    enabled: isAdminMode,
-    staleTime: 60_000,
-  });
-
-  const sellerOptions = useMemo(() => {
-    if (!isAdminMode) {
-      return [];
-    }
-
-    return (usersQuery.data ?? []).filter((user) => user.role === "SELLER" || !user.role);
-  }, [isAdminMode, usersQuery.data]);
-
-  const selectedSeller = useMemo(() => {
-    if (!isAdminMode || sellerId === "all") {
-      return null;
-    }
-
-    return sellerOptions.find((item) => (item.externalId || item.id) === sellerId) ?? null;
-  }, [isAdminMode, sellerId, sellerOptions]);
 
   const normalizedGateway = gateway && gateway !== "all" ? (gateway as PaymentGateway) : undefined;
   const normalizedStatus = status && status !== "all" ? status : undefined;
@@ -563,16 +527,21 @@ const SalesDashboardFeature = ({
       normalizedStatus ?? "",
       normalizedExchangeScope ?? "",
       originalCurrency ?? "",
+      from ?? "",
+      to ?? "",
     ],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       fetchSalesDashboard({
-        sellerId: isAdminMode ? sellerId : undefined,
+        sellerId: isAdminMode && sellerId !== "all" ? sellerId : undefined,
         displayCurrency,
         searchTerm: isAdminMode ? undefined : normalizedSearchTerm,
         gateway: isAdminMode ? undefined : normalizedGateway,
         status: isAdminMode ? undefined : normalizedStatus,
         exchangeScope: isAdminMode ? undefined : normalizedExchangeScope,
         originalCurrency: isAdminMode ? undefined : originalCurrency,
+        from,
+        to,
+        signal,
       }),
     enabled: !isAdminMode || sellerId !== "all",
   });
@@ -630,55 +599,14 @@ const SalesDashboardFeature = ({
 
   return (
     <div className="space-y-2">
-      {(isAdminMode || showCurrencySelect) && (
-        <div className="space-y-2">
-          {isAdminMode && (
-            <UserSearchCard
-              searchTerm={sellerSearchTerm}
-              onSearchTermChange={(value) => {
-                setSellerSearchTerm(value);
-                if (sellerId !== "all") {
-                  setSellerId("all");
-                }
-              }}
-              searchResults={sellerOptions}
-              isSearching={usersQuery.isLoading || usersQuery.isFetching}
-              selectedUser={selectedSeller}
-              onSelectUser={(user) => {
-                setSellerId(user.externalId || user.id);
-                setSellerSearchTerm(user.email || user.name || "");
-              }}
-              hideResultsWhenSelected
-              selectedItemClassName="bg-[#0c3559] text-white hover:bg-[#0a2c4a]"
-            />
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {showCurrencySelect ? (
-              <DisplayCurrencySelect
-                value={displayCurrency}
-                onChange={setInternalDisplayCurrency}
-                ratesStale={Boolean(dashboardQuery.data?.summary?.ratesStale)}
-                rateDate={dashboardQuery.data?.summary?.rateDate}
-                label="Moeda do balanço"
-              />
-            ) : (
-              <div />
-            )}
-
-            {isAdminMode && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSellerSearchTerm("");
-                  setSellerId("all");
-                }}
-              >
-                Limpar seleção
-              </Button>
-            )}
-          </div>
-        </div>
+      {showCurrencySelect && (
+        <DisplayCurrencySelect
+          value={displayCurrency}
+          onChange={setInternalDisplayCurrency}
+          ratesStale={Boolean(dashboardQuery.data?.summary?.ratesStale)}
+          rateDate={dashboardQuery.data?.summary?.rateDate}
+          label="Moeda do balanço"
+        />
       )}
 
       {isAdminMode && sellerId === "all" ? (
@@ -686,7 +614,7 @@ const SalesDashboardFeature = ({
           <CardHeader className="space-y-1 p-3 pb-2">
             <CardTitle className="text-base text-[#0c3559]">Histórico de vendas vs metas</CardTitle>
             <CardDescription className="text-xs">
-              Selecione um vendedor na busca para carregar os dados do gráfico.
+              Selecione um vendedor.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-3 pt-0">

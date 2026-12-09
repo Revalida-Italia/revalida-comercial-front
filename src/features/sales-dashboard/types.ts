@@ -20,12 +20,16 @@ export interface DashboardMetricOption {
 
 export interface SalesDashboardFeatureProps {
   mode: DashboardMode;
+  /** Admin chart loads this seller. `"all"` waits for a selection. */
+  sellerId?: string;
   displayCurrency?: DisplayCurrency;
   searchTerm?: string;
   gateway?: string;
   status?: string;
   exchangeScope?: "all" | "with_fx" | "without_fx";
   originalCurrency?: DisplayCurrency;
+  from?: string;
+  to?: string;
 }
 
 export interface SalesDashboardChartRow extends SalesDashboardPeriod {
