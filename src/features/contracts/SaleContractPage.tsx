@@ -693,7 +693,15 @@ export default function SaleContractPage() {
         prefill={prefill}
         catalog={catalog}
         onDirty={markDirty}
-        courseItems={readCourseItems(sale?.items)}
+        courseItems={readCourseItems(sale?.items).map((item) => ({
+          kind: item.kind,
+          courseId: item.courseId ?? null,
+          moduleId: item.moduleId ?? null,
+          courseName: item.courseName,
+          moduleName: item.moduleName ?? null,
+          startsAt: item.startsAt,
+          endsAt: item.endsAt,
+        }))}
         modelName={prefill.contractModel?.name ?? modelsQuery.data?.find((model) => model.productType === "PROGRAMA_REVALIDA_ITALIA")?.name ?? modelName("PROGRAMA_REVALIDA_ITALIA")}
         onSwitchModel={() => {
           if (dirty) setPendingModel("ESCOLA_DE_ITALIANO");

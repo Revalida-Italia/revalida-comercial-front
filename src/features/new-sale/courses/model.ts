@@ -86,9 +86,8 @@ export function readCourseItems(items: SaleItem[] | undefined): CourseSaleItem[]
   const out: CourseSaleItem[] = [];
   for (const item of items ?? []) {
     if (!isCourseSaleItem(item)) continue;
-    const kind: "course" | "module" = item.kind === "module" || (item.kind !== "course" && item.moduleId && !item.courseId)
-      ? "module"
-      : item.kind === "module"
+    const kind: "course" | "module" =
+      item.kind === "module" || (item.kind !== "course" && Boolean(item.moduleId) && !item.courseId)
         ? "module"
         : "course";
     if (kind === "module" && !item.moduleId) continue;
