@@ -42,6 +42,15 @@ export const ptBR = {
         fixedCosts: "Custos fixos {when}",
         margin: "Margem líquida {when}",
       },
+      tip: {
+        sales: "Quantidade de clientes nas vendas {when} (inclui arquivadas).",
+        contracts: "Soma do valor de contrato das vendas {when}, antes de taxas e comissões.",
+        gross: "Soma dos valores brutos dos pagamentos elegíveis das vendas {when}. Inclui parcelamentos e pagamentos à vista. Assinaturas só entram quando já estão pagas.",
+        net: "Bruto {when} − taxas gateway − comissão do vendedor. Assinaturas entram somente quando já estão pagas.",
+        commission: "Comissão calculada sobre os pagamentos elegíveis das vendas {when}. Assinaturas só entram quando já estão pagas.",
+        fixedCosts: "Total de custos fixos lançados no calendário de custos {when}.",
+        margin: "Recebido líquido {when} − custos fixos {when}. A margem percentual usa o recebido líquido como base (não o valor bruto do contrato).",
+      },
     },
     list: {
       title: "Vendas",

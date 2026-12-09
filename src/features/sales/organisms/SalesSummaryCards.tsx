@@ -164,21 +164,15 @@ const SalesSummaryCards = ({
     fixedCosts: t("sales.dashboard.kpi.fixedCosts", { when }),
     margin: t("sales.dashboard.kpi.margin", { when }),
   };
-
-  const grossPaymentsTooltip = [
-    "Soma dos valores brutos dos pagamentos elegíveis das vendas do mês.",
-    "Inclui parcelamentos e pagamentos à vista. Assinaturas só entram quando já estão pagas.",
-  ].join(" ");
-
-  const netReceivedTooltip = [
-    "Bruto do mês − taxas gateway − comissão do vendedor.",
-    "Assinaturas entram somente quando já estão pagas.",
-  ].join(" ");
-
-  const netMarginTooltip = [
-    "Recebido líquido do mês − custos fixos do mês.",
-    "A margem percentual usa o recebido líquido como base (não o valor bruto do contrato).",
-  ].join(" ");
+  const tip = {
+    sales: t("sales.dashboard.tip.sales", { when }),
+    contracts: t("sales.dashboard.tip.contracts", { when }),
+    gross: t("sales.dashboard.tip.gross", { when }),
+    net: t("sales.dashboard.tip.net", { when }),
+    commission: t("sales.dashboard.tip.commission", { when }),
+    fixedCosts: t("sales.dashboard.tip.fixedCosts", { when }),
+    margin: t("sales.dashboard.tip.margin", { when }),
+  };
 
   return (
     <>
@@ -189,14 +183,14 @@ const SalesSummaryCards = ({
             value={String(summary.totalSales ?? 0)}
             icon={ReceiptText}
             iconWrapClass="bg-primary/15 text-primary"
-            tooltip="Quantidade de clientes nas vendas registradas no mês corrente (inclui arquivadas)."
+            tooltip={tip.sales}
           />
 
           <MetricCard
             label={kpiLabel.contracts}
             value={formatCurrency(totalAmount, currency)}
             icon={Wallet}
-            tooltip="Soma do valor de contrato das vendas feitas no mês corrente, antes de taxas e comissões."
+            tooltip={tip.contracts}
           />
 
           <MetricCard
@@ -205,7 +199,7 @@ const SalesSummaryCards = ({
             icon={Banknote}
             valueClass="text-violet-700"
             iconWrapClass="bg-violet-500/15 text-violet-700"
-            tooltip={grossPaymentsTooltip}
+            tooltip={tip.gross}
             details={
               gatewayFees > 0 ? (
                 <p className="mt-1 text-[10px] leading-tight text-muted-foreground">
@@ -221,7 +215,7 @@ const SalesSummaryCards = ({
             icon={HandCoins}
             valueClass="text-sky-700"
             iconWrapClass="bg-sky-500/15 text-sky-700"
-            tooltip={netReceivedTooltip}
+            tooltip={tip.net}
             clickableHint="Clique para ver o extrato"
             onClick={() => setAuditOpen(true)}
             details={
@@ -241,7 +235,7 @@ const SalesSummaryCards = ({
             icon={TrendingUp}
             valueClass="text-primary"
             iconWrapClass="bg-primary/15 text-primary"
-            tooltip="Comissão calculada sobre os pagamentos elegíveis das vendas do mês. Assinaturas só entram quando já estão pagas."
+            tooltip={tip.commission}
           />
 
           <MetricCard
@@ -261,7 +255,7 @@ const SalesSummaryCards = ({
                 icon={CircleDollarSign}
                 valueClass="text-amber-700"
                 iconWrapClass="bg-amber-500/15 text-amber-700"
-                tooltip="Total de custos fixos lançados no calendário de custos para o mês corrente."
+                tooltip={tip.fixedCosts}
               />
 
               <MetricCard
@@ -272,7 +266,7 @@ const SalesSummaryCards = ({
                 iconWrapClass={
                   isNetMarginPositive ? "bg-emerald-500/15 text-emerald-700" : "bg-destructive/15 text-destructive"
                 }
-                tooltip={netMarginTooltip}
+                tooltip={tip.margin}
                 details={
                   <div className="mt-1 space-y-0.5 text-[10px] leading-tight text-muted-foreground">
                     <p>{formatPercent(netMarginPercent)}% sobre o recebido líquido</p>
