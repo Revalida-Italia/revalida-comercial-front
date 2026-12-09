@@ -25,6 +25,23 @@ export const ptBR = {
       title: "Dashboard comercial",
       subtitle: "Resumo, metas e histórico de vendas.",
       currency: "Moeda do balanço",
+      when: {
+        today: "de hoje",
+        last7: "em 7 dias",
+        last30: "em 30 dias",
+        thisMonth: "do mês",
+        lastMonth: "do mês passado",
+        thisYear: "do ano",
+        custom: "no período",
+      },
+      kpi: {
+        contracts: "Valor total {when}",
+        gross: "Bruto {when}",
+        net: "Recebido líquido {when}",
+        commission: "Comissão {when}",
+        fixedCosts: "Custos fixos {when}",
+        margin: "Margem líquida {when}",
+      },
     },
     list: {
       title: "Vendas",

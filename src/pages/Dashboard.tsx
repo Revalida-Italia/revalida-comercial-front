@@ -16,6 +16,7 @@ import { t } from "@/i18n";
 import { canViewGlobalSalesExtras, getProfile, hasRole } from "@/lib/session";
 import { canMutateSales, listUsers, searchUsers, type UserSearchResult } from "@/services/usersApi";
 import { listAsaasDuplicates, listSales, type ExchangeScope } from "@/services/commercialApi";
+import { saleDisplayLabel } from "@/features/dashboard/reportModel";
 import { fetchDetailedReport } from "@/services/reportsApi";
 import type { DisplayCurrency } from "@/services/exchangeRatesApi";
 import { duplicateSaleIds } from "@/features/sales/asaasDuplicates";
@@ -163,6 +164,7 @@ const Dashboard = () => {
         sales={sales}
         canViewFixedCosts={canSeeGlobalSalesExtras}
         displayCurrency={displayCurrency}
+        period={preset}
       />
 
       <div className="space-y-2">
@@ -261,7 +263,18 @@ const Dashboard = () => {
         </div>
       ) : reportQuery.data ? (
         <DetailedReportSection
-          report={reportQuery.data}
+          report={{
+            ...reportQuery.data,
+            payments: reportQuery.data.payments.map((payment) => {
+              const match = sales.find((sale) => sale.id === payment.saleId);
+              return {
+                ...payment,
+                saleLabel: match?.soldAt
+                  ? saleDisplayLabel({ clientName: payment.clientName, soldAt: match.soldAt })
+                  : payment.saleLabel,
+              };
+            }),
+          }}
           showSellers={isAdmin && !selectedSellerId}
           from={debouncedFrom}
           to={debouncedTo}
