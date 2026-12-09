@@ -1,4 +1,5 @@
 import { billingStatusLabel } from "@/features/billing-calendar/utils";
+import { t } from "@/i18n";
 import { commissionStatusLabel } from "@/features/sales/utils/commissionStatus";
 import { dedupeInstallments, subtractRemovedInstallments } from "@/shared/utils/installmentDuplicates";
 import { formatCurrency, formatDate } from "@/shared/utils/format";
@@ -118,11 +119,28 @@ function readClientName(record: Record<string, unknown>): string {
   return flat || "—";
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Client and sale date, the same way a sale card names a sale. Never the id. */
+export function saleDisplayLabel(input: { clientName?: string | null; soldAt?: string | null }): string {
+  const name = text(input.clientName);
+  const client = name && name !== "—" && !UUID.test(name) ? name : "";
+  const soldAt = text(input.soldAt).slice(0, 10);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(soldAt) ? formatDate(soldAt) : "";
+  if (client && date && date !== "-") return `${client} · ${date}`;
+  if (client) return client;
+  if (date && date !== "-") return date;
+  return t("sales.card.unknownClient");
+}
+
 function readSaleIdentity(record: Record<string, unknown>): { saleId: string; saleLabel: string } {
   const sale = asRecord(record.sale);
   const saleId = text(sale?.id) || text(record.saleId);
-  const saleLabel = text(record.saleLabel) || saleId || "—";
-  return { saleId, saleLabel };
+  const soldAt = text(sale?.soldAt) || text(record.soldAt) || text(record.saleDate);
+  return {
+    saleId,
+    saleLabel: saleDisplayLabel({ clientName: readClientName(record), soldAt }),
+  };
 }
 
 function readPayment(value: unknown, index: number): ReportPayment | null {

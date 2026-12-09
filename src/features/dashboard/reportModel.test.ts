@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDetailedReport, paymentsToCsv, sortPayments } from "./reportModel";
+import { normalizeDetailedReport, paymentsToCsv, saleDisplayLabel, sortPayments } from "./reportModel";
 
 const sellerId = "11111111-1111-4111-8111-111111111111";
 
@@ -48,7 +48,8 @@ describe("detailed report", () => {
     expect(report.payments[0]?.id).toBe("open");
     expect(report.payments[0]?.status).toBe("Pendente");
     expect(report.payments[0]?.clientName).toBe("Cliente");
-    expect(report.payments[0]?.saleLabel).toBe("sale_1");
+    expect(report.payments[0]?.saleLabel).toBe("Cliente");
+    expect(report.payments[0]?.saleLabel).not.toContain("sale_1");
     expect(report.payments[0]?.commission).toBe("Pendente");
     expect(report.totals.overdue).toBe(0);
     expect(report.totals.pending).toBe(100);
@@ -64,7 +65,7 @@ describe("detailed report", () => {
         payments: [
           payment({
             paymentId: "b",
-            sale: { id: "sale_b", sellerId, sellerName: "Bruno" },
+            sale: { id: "sale_b", sellerId, sellerName: "Bruno", soldAt: "2026-12-02" },
             client: { name: "Bruno" },
             amount: 20,
             status: "PAID",
@@ -73,7 +74,7 @@ describe("detailed report", () => {
           }),
           payment({
             paymentId: "a",
-            sale: { id: "sale_a", sellerId, sellerName: "Ana" },
+            sale: { id: "sale_a", sellerId, sellerName: "Ana", soldAt: "2026-12-01" },
             client: { name: "Ana" },
             amount: 50,
             status: "PENDING",
@@ -86,7 +87,27 @@ describe("detailed report", () => {
     expect(sorted.map((row) => row.clientName)).toEqual(["Ana", "Bruno"]);
     expect(sorted[1]?.paidAt).toBe("2026-12-02");
     expect(paymentsToCsv(sorted)).toContain("Cliente;Venda;Parcela");
-    expect(paymentsToCsv(sorted)).toContain("Ana;sale_a");
+    expect(paymentsToCsv(sorted)).toContain("Ana;Ana · 01/12/2026");
+    expect(paymentsToCsv(sorted)).not.toContain("sale_a");
     expect(paymentsToCsv(sorted)).toContain("Paga");
+  });
+
+  it("names a sale by the client and date instead of the id", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(saleDisplayLabel({ clientName: "Ana", soldAt: "2026-12-09" })).toBe("Ana · 09/12/2026");
+    expect(saleDisplayLabel({ clientName: "Ana" })).toBe("Ana");
+    expect(saleDisplayLabel({ clientName: id, soldAt: id })).toBe("Cliente não informado");
+    const report = normalizeDetailedReport({
+      success: true,
+      data: {
+        payments: [payment({
+          sale: { id, sellerId, sellerName: "Ana" },
+          client: { name: "Ana" },
+        })],
+      },
+    });
+    expect(report.payments[0]?.saleId).toBe(id);
+    expect(report.payments[0]?.saleLabel).toBe("Ana");
+    expect(report.payments[0]?.saleLabel).not.toContain(id);
   });
 });
