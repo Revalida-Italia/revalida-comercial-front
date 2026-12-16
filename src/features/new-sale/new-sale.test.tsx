@@ -3,13 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setProfile } from "@/lib/session";
+import { todayIso } from "./courses/dates";
 import NewSaleFeature from "./new-sale";
 import EditSaleFeature from "./edit-sale";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/ui/date-picker", () => ({
-  DatePicker: ({ value, onChange }: { value?: string; onChange: (value: string) => void }) => (
-    <input aria-label="Selecionar data" value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
+  DatePicker: ({ id, value, onChange }: { id?: string; value?: string; onChange: (value: string) => void }) => (
+    <input id={id} aria-label="Selecionar data" value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
   ),
 }));
 vi.mock("@/services/commercialApi", async () => {
@@ -260,5 +261,105 @@ describe("new sale", () => {
       expect.objectContaining({ kind: "module", moduleId: "mod-1" }),
     ]);
     expect(body.items.some((item) => "kind" in item && item.kind === "course")).toBe(false);
+  });
+
+  it("preenche a data da venda com hoje e sempre envia soldAt", async () => {
+    setProfile({ sub: "seller-1", email: "s@example.com", name: "Seller", role: "SELLER", roles: ["SELLER"] });
+    const today = todayIso();
+    renderWizard();
+
+    await reachPayments();
+    await pick(0, "WISE");
+    await pick(1, /À vista/);
+    await pick(2, "PIX");
+    fireEvent.change(screen.getByPlaceholderText("0,00"), { target: { value: "1500" } });
+    fireEvent.change(screen.getByLabelText("Selecionar data"), { target: { value: "2026-01-13" } });
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+
+    const soldAt = await screen.findByLabelText("Data da venda");
+    expect(soldAt).toHaveValue(today);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar venda" }));
+
+    await waitFor(() => expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ soldAt: today })));
+    const body = vi.mocked(createSale).mock.calls[0][0];
+    expect(body.payments[0]?.dueDate).toBe("2026-01-13");
+    expect(body.soldAt).toBe(today);
+  });
+
+  it("envia a data da venda escolhida na criação", async () => {
+    setProfile({ sub: "seller-1", email: "s@example.com", name: "Seller", role: "SELLER", roles: ["SELLER"] });
+    renderWizard();
+
+    await reachPayments();
+    await pick(0, "WISE");
+    await pick(1, /À vista/);
+    await pick(2, "PIX");
+    fireEvent.change(screen.getByPlaceholderText("0,00"), { target: { value: "1500" } });
+    fireEvent.change(screen.getByLabelText("Selecionar data"), { target: { value: "2026-01-13" } });
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+
+    const soldAt = await screen.findByLabelText("Data da venda");
+    fireEvent.change(soldAt, { target: { value: "2026-12-13" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar venda" }));
+
+    await waitFor(() => expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ soldAt: "2026-12-13" })));
+  });
+
+  it("mantém a data da venda na edição mesmo com parcela Hotmart em outra data", async () => {
+    vi.mocked(getSaleById).mockResolvedValue({
+      id: "sale-99",
+      currency: "BRL",
+      status: "PENDING",
+      soldAt: "2026-12-13T15:00:00.000Z",
+      clients: [{ nameCiphertext: "Maria Souza", telefone: "11988880000" }],
+      items: [{ productId: "product-1" }],
+      payments: [{
+        gateway: "HOTMART",
+        type: "INSTALLMENT",
+        amount: 100,
+        totalInstallments: 2,
+        dueDate: "2026-01-13",
+        billingType: "PIX",
+      }],
+    } as never);
+    renderWizard("/vendas/sale-99/editar?step=4");
+
+    expect(await screen.findByLabelText("Data da venda")).toHaveValue("2026-12-13");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(updateSale).toHaveBeenCalledWith("sale-99", expect.objectContaining({
+      soldAt: "2026-12-13",
+    })));
+  });
+
+  it("preenche a edição sem data com hoje e ainda envia soldAt", async () => {
+    const today = todayIso();
+    vi.mocked(getSaleById).mockResolvedValue({
+      id: "sale-99",
+      currency: "BRL",
+      status: "PENDING",
+      soldAt: null,
+      clients: [{ nameCiphertext: "Maria Souza", telefone: "11988880000" }],
+      items: [{ productId: "product-1" }],
+      payments: [{
+        gateway: "HOTMART",
+        type: "INSTALLMENT",
+        amount: 100,
+        totalInstallments: 2,
+        dueDate: "2026-01-13",
+        billingType: "PIX",
+      }],
+    } as never);
+    renderWizard("/vendas/sale-99/editar?step=4");
+
+    const soldAt = await screen.findByLabelText("Data da venda");
+    expect(soldAt).toHaveValue(today);
+    fireEvent.change(soldAt, { target: { value: "" } });
+    expect(soldAt).toHaveValue(today);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(updateSale).toHaveBeenCalledWith("sale-99", expect.objectContaining({
+      soldAt: today,
+    })));
   });
 });

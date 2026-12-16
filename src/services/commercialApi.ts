@@ -304,6 +304,8 @@ export interface CreateSaleInput {
   /** Moeda digitada (USD/EUR) quando saveExchange */
   originalCurrency?: DisplayCurrency;
   status?: string;
+  /** Data da venda (YYYY-MM-DD). O formulário sempre envia. */
+  soldAt?: string;
   clients: CreateSaleClient[];
   items: CreateSaleItem[];
   payments: CreateSalePayment[];

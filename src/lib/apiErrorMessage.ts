@@ -4,6 +4,7 @@ export const SALE_SAVE_ERROR_FALLBACK =
 const DOCUMENT_MESSAGE = "Informe o CPF/documento do cliente.";
 const NAME_MESSAGE = "Informe o nome do cliente.";
 const PHONE_MESSAGE = "Verifique o telefone do cliente.";
+const SOLD_AT_MESSAGE = "Informe a data da venda.";
 
 /** Fastify/AJV text and internal field names that must not reach a toast. */
 function isTechnicalApiError(text: string): boolean {
@@ -14,6 +15,7 @@ function fieldMessage(text: string): string | null {
   if (/documentCiphertext/i.test(text)) return DOCUMENT_MESSAGE;
   if (/nameCiphertext/i.test(text)) return NAME_MESSAGE;
   if (/\btelefone\b/i.test(text) && isTechnicalApiError(text)) return PHONE_MESSAGE;
+  if (/\bsoldAt\b/i.test(text) && isTechnicalApiError(text)) return SOLD_AT_MESSAGE;
   return null;
 }
 

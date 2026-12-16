@@ -188,6 +188,7 @@ describe("edit sale subscription", () => {
     const payload = vi.mocked(updateSale).mock.calls[0][1];
     const sent = payload.payments ?? [];
 
+    expect(payload.soldAt).toBe("2026-01-05");
     expect(payload.asaasSubscriptionId).toBe("sub_asaas_9");
     expect(payload.clients).toEqual([
       expect.objectContaining({ nameCiphertext: "Maria Souza", documentCiphertext: null }),

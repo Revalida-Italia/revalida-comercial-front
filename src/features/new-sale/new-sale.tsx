@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { listCourseCatalog } from "./courses/catalogApi";
 import { buildCourseSummary } from "./courses/copy";
 import { todayIso } from "./courses/dates";
+import { resolveSoldAt } from "./soldAt";
 import { CoursesStep } from "./courses/CoursesStep";
 import { continueState, emptyDraft, toCourseSaleItems } from "./courses/model";
 
@@ -51,6 +52,7 @@ const NewSaleFeature = () => {
   const [courseDraft, setCourseDraft] = useState(() => emptyDraft(todayIso()));
 
   const [payments, setPayments] = useState<SalePaymentDraft[]>([{ ...EMPTY_PAYMENT }]);
+  const [soldAt, setSoldAt] = useState(() => todayIso());
 
   const needsExchangeRates = useMemo(
     () => payments.some((payment) => payment.inputCurrency !== "BRL"),
@@ -282,6 +284,10 @@ const NewSaleFeature = () => {
     setPayments((prev) => prev.filter((_, i) => i !== index));
   }
 
+  function changeSoldAt(value: string) {
+    setSoldAt(resolveSoldAt(value));
+  }
+
   const mutation = useMutation({
     mutationFn: async () => {
       if (!profile?.sub) {
@@ -311,6 +317,7 @@ const NewSaleFeature = () => {
       const createdSale = await createSale({
         sellerId: profile.sub,
         currency: "BRL",
+        soldAt: resolveSoldAt(soldAt),
         saveExchange: needsExchangeRates,
         ...(needsExchangeRates ? { originalCurrency } : {}),
         clients: filledCustomers.map((c) => ({
@@ -392,6 +399,7 @@ const NewSaleFeature = () => {
       setCustomers([{ ...EMPTY_CUSTOMER }]);
       setCourseDraft(emptyDraft(todayIso()));
       setPayments([{ ...EMPTY_PAYMENT }]);
+      setSoldAt(todayIso());
     },
     onError: (error) => {
       toast.error(friendlyApiErrorMessage(error instanceof Error ? error.message : ""));
@@ -472,6 +480,8 @@ const NewSaleFeature = () => {
               onEditStep={setStep}
               canSubmit={canSubmit}
               isSaving={mutation.isPending}
+              soldAt={soldAt}
+              onSoldAtChange={changeSoldAt}
               onBack={() => setStep(3)}
               onSubmit={() => mutation.mutate()}
               getFeeRate={getFeeRate}

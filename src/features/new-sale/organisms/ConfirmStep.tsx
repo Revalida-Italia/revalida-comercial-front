@@ -76,10 +76,10 @@ const ConfirmStep = ({
       <CardTitle>{isEditMode ? "Confirmar edição" : "Confirmar venda"}</CardTitle>
     </CardHeader>
     <CardContent className="space-y-6">
-      {isEditMode && (
-        <div className="mx-auto max-w-2xl space-y-4 rounded-lg border p-4">
-          <p className="text-sm font-medium">Dados da venda</p>
-          <div className="grid gap-3 md:grid-cols-2">
+      <div className="mx-auto max-w-2xl space-y-4 rounded-lg border p-4">
+        <p className="text-sm font-medium">Dados da venda</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {isEditMode && (
             <div className="space-y-1.5">
               <Label>Status da venda</Label>
               <Select value={status} onValueChange={(value) => onStatusChange?.(value as SaleStatus)}>
@@ -95,45 +95,45 @@ const ConfirmStep = ({
                 </SelectContent>
               </Select>
             </div>
+          )}
 
+          <div className="space-y-1.5">
+            <Label htmlFor="sale-sold-at">Data da venda</Label>
+            <DatePicker id="sale-sold-at" value={soldAt} onChange={(value) => onSoldAtChange?.(value)} />
+          </div>
+        </div>
+
+        {isEditMode && showSellerSelect && (
+          <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Data da venda</Label>
-              <DatePicker value={soldAt} onChange={(value) => onSoldAtChange?.(value)} />
+              <Label>Buscar vendedor</Label>
+              <Input
+                value={sellerSearchTerm}
+                onChange={(event) => onSellerSearchChange?.(event.target.value)}
+                placeholder="Nome ou e-mail do vendedor"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Vendedor</Label>
+              <Select value={sellerId} onValueChange={(value) => onSellerIdChange?.(value)}>
+                <SelectTrigger>
+                  <SelectValue placeholder={sellersLoading ? "Carregando..." : "Selecione o vendedor"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sellerOptions.map((seller) => {
+                    const value = seller.externalId || seller.id;
+                    return (
+                      <SelectItem key={seller.id} value={value}>
+                        {seller.name || seller.email}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
             </div>
           </div>
-
-          {showSellerSelect && (
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label>Buscar vendedor</Label>
-                <Input
-                  value={sellerSearchTerm}
-                  onChange={(event) => onSellerSearchChange?.(event.target.value)}
-                  placeholder="Nome ou e-mail do vendedor"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Vendedor</Label>
-                <Select value={sellerId} onValueChange={(value) => onSellerIdChange?.(value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={sellersLoading ? "Carregando..." : "Selecione o vendedor"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sellerOptions.map((seller) => {
-                      const value = seller.externalId || seller.id;
-                      return (
-                        <SelectItem key={seller.id} value={value}>
-                          {seller.name || seller.email}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="mx-auto max-w-2xl">
         <SaleSummary

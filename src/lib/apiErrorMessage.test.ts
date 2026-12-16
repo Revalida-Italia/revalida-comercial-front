@@ -19,6 +19,11 @@ describe("friendly API error message", () => {
     )).toBe("Verifique o telefone do cliente.");
   });
 
+  it("explains a schema error about the sale date", () => {
+    expect(friendlyApiErrorMessage("body/soldAt must match format \"date\"")).toBe("Informe a data da venda.");
+    expect(friendlyApiErrorMessage("body/soldAt must be string")).toBe("Informe a data da venda.");
+  });
+
   it("replaces a schema error that does not name a client field", () => {
     expect(friendlyApiErrorMessage("body/payments/0/amount must be number")).toBe(SALE_SAVE_ERROR_FALLBACK);
     expect(friendlyApiErrorMessage("body/clients/0/email must match format \"email\"")).toBe(SALE_SAVE_ERROR_FALLBACK);

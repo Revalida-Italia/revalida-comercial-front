@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { listCourseCatalog } from "./courses/catalogApi";
 import { buildCourseSummary } from "./courses/copy";
 import { todayIso } from "./courses/dates";
+import { resolveSoldAt } from "./soldAt";
 import { CoursesStep } from "./courses/CoursesStep";
 import { LegacyProductsStep } from "./courses/LegacyProductsStep";
 import { continueState, draftFromItems, emptyDraft, isLegacySale, readCourseItems, toCourseSaleItems } from "./courses/model";
@@ -68,7 +69,7 @@ const EditSaleFeature = () => {
   const [payments, setPayments] = useState<SalePaymentDraft[]>([{ ...EMPTY_PAYMENT }]);
   const originalPayments = useRef<SalePaymentDraft[]>([]);
   const [status, setStatus] = useState<SaleStatus>("PENDING");
-  const [soldAt, setSoldAt] = useState("");
+  const [soldAt, setSoldAt] = useState(() => todayIso());
   const [sellerId, setSellerId] = useState("");
   const [originalSellerId, setOriginalSellerId] = useState("");
   const [sellerSearchTerm, setSellerSearchTerm] = useState("");
@@ -156,7 +157,7 @@ const EditSaleFeature = () => {
     originalPayments.current = form.payments.length > 0 ? form.payments : [{ ...EMPTY_PAYMENT }];
     setPayments(originalPayments.current);
     setStatus(form.status);
-    setSoldAt(form.soldAt);
+    setSoldAt(resolveSoldAt(form.soldAt));
     setSellerId(form.sellerId);
     setOriginalSellerId(form.sellerId);
     setInitialized(true);
@@ -391,6 +392,10 @@ const EditSaleFeature = () => {
     setPayments((prev) => prev.filter((_, i) => i !== index));
   }
 
+  function changeSoldAt(value: string) {
+    setSoldAt(resolveSoldAt(value));
+  }
+
   const mutation = useMutation({
     mutationFn: async () => {
       if (!id) throw new Error("Não foi possível identificar a venda.");
@@ -415,7 +420,7 @@ const EditSaleFeature = () => {
         status,
         saveExchange: needsExchangeRates,
         ...(needsExchangeRates ? { originalCurrency } : {}),
-        ...(soldAt ? { soldAt } : {}),
+        soldAt: resolveSoldAt(soldAt),
         ...(isAdmin && sellerId && sellerId !== originalSellerId ? { sellerId } : {}),
         clients: editClients.ok ? editClients.clients : [],
         items: legacy ? legacyItems : courseItems,
@@ -568,7 +573,7 @@ const EditSaleFeature = () => {
               sellersLoading={sellersQuery.isLoading}
               showSellerSelect={isAdmin}
               onStatusChange={setStatus}
-              onSoldAtChange={setSoldAt}
+              onSoldAtChange={changeSoldAt}
               onSellerIdChange={setSellerId}
               onSellerSearchChange={setSellerSearchTerm}
               sellerSearchTerm={sellerSearchTerm}
